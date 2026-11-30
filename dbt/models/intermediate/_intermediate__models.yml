@@ -52,6 +52,26 @@ models:
       - name: rupture_type
         description: definitive ou temporaire.
 
+  - name: int_prix__station_jour
+    description: >
+      Une ligne par (jour, station, carburant) : prix en vigueur à 12:00 de Paris, jours exploitables seulement (F5),
+      prix plausible (F3), âge au plus var('prix_age_max_jours') (F8), commune connue, hors rupture à midi (F9).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [jour, station_id, carburant]
+    columns:
+      - name: jour
+        data_tests: [not_null]
+      - name: station_id
+        data_tests: [not_null]
+      - name: carburant
+        data_tests: [not_null]
+      - name: prix_eur_litre
+        data_tests: [not_null]
+      - name: commune_code
+        data_tests: [not_null]
+
 unit_tests:
   - name: test_int_stations_absente_du_quotidien_null
     description: une station absente du quotidien donne commune_arm_code, commune_code et rattachement_source NULL.
@@ -146,3 +166,120 @@ unit_tests:
       rows:
         - {station_id: 1, collecte_ts: "2026-11-20 08:00:00", carburant: gazole, rupture_debut_ts: "2026-11-20 07:00:00", rupture_type: temporaire}
         - {station_id: 1, collecte_ts: "2026-11-20 08:00:00", carburant: sp95, rupture_debut_ts: "2026-11-19 12:00:00", rupture_type: definitive}
+
+  - name: int_prix_midi_de_paris
+    description: un prix changé à 11:00 de Paris compte ce jour-là, un prix changé à 13:00 ne compte pas. La station 900 sans commune sert de témoin de passage.
+    model: int_prix__station_jour
+    given:
+      - input: ref('fct_prix')
+        rows:
+          - {station_id: 1, carburant: gazole, prix_eur_litre: 1.900, valide_depuis_ts: "2026-11-10 08:00:00", valide_jusqu_ts: "2026-11-17 10:00:00", premiere_observation_ts: "2026-11-10 08:15:00", commune_code: "44109", est_plausible: true}
+          - {station_id: 1, carburant: gazole, prix_eur_litre: 1.950, valide_depuis_ts: "2026-11-17 10:00:00", valide_jusqu_ts: "2026-11-17 12:00:00", premiere_observation_ts: "2026-11-17 10:15:00", commune_code: "44109", est_plausible: true}
+          - {station_id: 1, carburant: gazole, prix_eur_litre: 2.000, valide_depuis_ts: "2026-11-17 12:00:00", valide_jusqu_ts: null, premiere_observation_ts: "2026-11-17 12:15:00", commune_code: "44109", est_plausible: true}
+          - {station_id: 900, carburant: e10, prix_eur_litre: 1.900, valide_depuis_ts: "2026-11-17 10:45:00", valide_jusqu_ts: "2026-11-17 11:05:00", premiere_observation_ts: "2026-11-17 10:50:00", commune_code: null, est_plausible: true}
+          - {station_id: 900, carburant: e10, prix_eur_litre: 1.910, valide_depuis_ts: "2026-11-17 11:05:00", valide_jusqu_ts: null, premiere_observation_ts: "2026-11-17 11:10:00", commune_code: null, est_plausible: true}
+      - input: ref('fct_ruptures')
+        rows:
+          - {station_id: 999, carburant: gplc, rupture_debut_ts: "2026-01-01 00:00:00", fin_observee_ts: null}
+    expect:
+      rows:
+        - {jour: "2026-11-17", station_id: 1, carburant: gazole, prix_eur_litre: 1.950, commune_code: "44109"}
+
+  - name: int_prix_changement_heure
+    description: midi de Paris vaut 10:00 UTC le 24/10/2026 et 11:00 UTC le 25/10/2026 ; passages témoins autour de 10:00, 11:00 et 12:00 UTC pour que seule la valeur du prix départage.
+    model: int_prix__station_jour
+    given:
+      - input: ref('fct_prix')
+        rows:
+          - {station_id: 2, carburant: gazole, prix_eur_litre: 1.800, valide_depuis_ts: "2026-10-20 08:00:00", valide_jusqu_ts: "2026-10-24 10:30:00", premiere_observation_ts: "2026-10-20 08:15:00", commune_code: "44109", est_plausible: true}
+          - {station_id: 2, carburant: gazole, prix_eur_litre: 1.900, valide_depuis_ts: "2026-10-24 10:30:00", valide_jusqu_ts: "2026-10-25 10:30:00", premiere_observation_ts: "2026-10-24 10:35:00", commune_code: "44109", est_plausible: true}
+          - {station_id: 2, carburant: gazole, prix_eur_litre: 2.000, valide_depuis_ts: "2026-10-25 10:30:00", valide_jusqu_ts: null, premiere_observation_ts: "2026-10-25 10:35:00", commune_code: "44109", est_plausible: true}
+          - {station_id: 900, carburant: e10, prix_eur_litre: 1.900, valide_depuis_ts: "2026-10-24 09:45:00", valide_jusqu_ts: "2026-10-24 10:05:00", premiere_observation_ts: "2026-10-24 09:50:00", commune_code: null, est_plausible: true}
+          - {station_id: 900, carburant: e10, prix_eur_litre: 1.901, valide_depuis_ts: "2026-10-24 10:05:00", valide_jusqu_ts: "2026-10-24 10:45:00", premiere_observation_ts: "2026-10-24 10:10:00", commune_code: null, est_plausible: true}
+          - {station_id: 900, carburant: e10, prix_eur_litre: 1.902, valide_depuis_ts: "2026-10-24 10:45:00", valide_jusqu_ts: "2026-10-24 11:05:00", premiere_observation_ts: "2026-10-24 10:50:00", commune_code: null, est_plausible: true}
+          - {station_id: 900, carburant: e10, prix_eur_litre: 1.903, valide_depuis_ts: "2026-10-24 11:05:00", valide_jusqu_ts: "2026-10-24 11:45:00", premiere_observation_ts: "2026-10-24 11:10:00", commune_code: null, est_plausible: true}
+          - {station_id: 900, carburant: e10, prix_eur_litre: 1.904, valide_depuis_ts: "2026-10-24 11:45:00", valide_jusqu_ts: "2026-10-24 12:05:00", premiere_observation_ts: "2026-10-24 11:50:00", commune_code: null, est_plausible: true}
+          - {station_id: 900, carburant: e10, prix_eur_litre: 1.905, valide_depuis_ts: "2026-10-24 12:05:00", valide_jusqu_ts: "2026-10-25 09:45:00", premiere_observation_ts: "2026-10-24 12:10:00", commune_code: null, est_plausible: true}
+          - {station_id: 900, carburant: e10, prix_eur_litre: 1.906, valide_depuis_ts: "2026-10-25 09:45:00", valide_jusqu_ts: "2026-10-25 10:05:00", premiere_observation_ts: "2026-10-25 09:50:00", commune_code: null, est_plausible: true}
+          - {station_id: 900, carburant: e10, prix_eur_litre: 1.907, valide_depuis_ts: "2026-10-25 10:05:00", valide_jusqu_ts: "2026-10-25 10:45:00", premiere_observation_ts: "2026-10-25 10:10:00", commune_code: null, est_plausible: true}
+          - {station_id: 900, carburant: e10, prix_eur_litre: 1.908, valide_depuis_ts: "2026-10-25 10:45:00", valide_jusqu_ts: "2026-10-25 11:05:00", premiere_observation_ts: "2026-10-25 10:50:00", commune_code: null, est_plausible: true}
+          - {station_id: 900, carburant: e10, prix_eur_litre: 1.909, valide_depuis_ts: "2026-10-25 11:05:00", valide_jusqu_ts: "2026-10-25 11:45:00", premiere_observation_ts: "2026-10-25 11:10:00", commune_code: null, est_plausible: true}
+          - {station_id: 900, carburant: e10, prix_eur_litre: 1.910, valide_depuis_ts: "2026-10-25 11:45:00", valide_jusqu_ts: "2026-10-25 12:05:00", premiere_observation_ts: "2026-10-25 11:50:00", commune_code: null, est_plausible: true}
+          - {station_id: 900, carburant: e10, prix_eur_litre: 1.911, valide_depuis_ts: "2026-10-25 12:05:00", valide_jusqu_ts: null, premiere_observation_ts: "2026-10-25 12:10:00", commune_code: null, est_plausible: true}
+      - input: ref('fct_ruptures')
+        rows:
+          - {station_id: 999, carburant: gplc, rupture_debut_ts: "2026-01-01 00:00:00", fin_observee_ts: null}
+    expect:
+      rows:
+        - {jour: "2026-10-24", station_id: 2, carburant: gazole, prix_eur_litre: 1.800, commune_code: "44109"}
+        - {jour: "2026-10-25", station_id: 2, carburant: gazole, prix_eur_litre: 2.000, commune_code: "44109"}
+
+  - name: int_prix_jour_non_exploitable
+    description: le 18/11, 60 minutes sans passage autour de midi, pas de ligne ; le 19/11, 20 minutes, une ligne.
+    model: int_prix__station_jour
+    given:
+      - input: ref('fct_prix')
+        rows:
+          - {station_id: 3, carburant: gazole, prix_eur_litre: 1.900, valide_depuis_ts: "2026-11-01 08:00:00", valide_jusqu_ts: null, premiere_observation_ts: "2026-11-01 08:15:00", commune_code: "44109", est_plausible: true}
+          - {station_id: 900, carburant: e10, prix_eur_litre: 1.900, valide_depuis_ts: "2026-11-18 10:25:00", valide_jusqu_ts: "2026-11-18 11:25:00", premiere_observation_ts: "2026-11-18 10:30:00", commune_code: null, est_plausible: true}
+          - {station_id: 900, carburant: e10, prix_eur_litre: 1.910, valide_depuis_ts: "2026-11-18 11:25:00", valide_jusqu_ts: "2026-11-19 10:45:00", premiere_observation_ts: "2026-11-18 11:30:00", commune_code: null, est_plausible: true}
+          - {station_id: 900, carburant: e10, prix_eur_litre: 1.920, valide_depuis_ts: "2026-11-19 10:45:00", valide_jusqu_ts: "2026-11-19 11:05:00", premiere_observation_ts: "2026-11-19 10:50:00", commune_code: null, est_plausible: true}
+          - {station_id: 900, carburant: e10, prix_eur_litre: 1.930, valide_depuis_ts: "2026-11-19 11:05:00", valide_jusqu_ts: null, premiere_observation_ts: "2026-11-19 11:10:00", commune_code: null, est_plausible: true}
+      - input: ref('fct_ruptures')
+        rows:
+          - {station_id: 999, carburant: gplc, rupture_debut_ts: "2026-01-01 00:00:00", fin_observee_ts: null}
+    expect:
+      rows:
+        - {jour: "2026-11-19", station_id: 3, carburant: gazole, prix_eur_litre: 1.900, commune_code: "44109"}
+
+  - name: int_prix_non_plausible_exclu
+    description: un prix non plausible n'entre pas dans l'agrégat.
+    model: int_prix__station_jour
+    given:
+      - input: ref('fct_prix')
+        rows:
+          - {station_id: 4, carburant: gazole, prix_eur_litre: 9.990, valide_depuis_ts: "2026-11-10 08:00:00", valide_jusqu_ts: null, premiere_observation_ts: "2026-11-10 08:15:00", commune_code: "44109", est_plausible: false}
+          - {station_id: 5, carburant: gazole, prix_eur_litre: 1.900, valide_depuis_ts: "2026-11-10 08:00:00", valide_jusqu_ts: null, premiere_observation_ts: "2026-11-10 08:15:00", commune_code: "44109", est_plausible: true}
+          - {station_id: 900, carburant: e10, prix_eur_litre: 1.900, valide_depuis_ts: "2026-11-17 10:45:00", valide_jusqu_ts: "2026-11-17 11:05:00", premiere_observation_ts: "2026-11-17 10:50:00", commune_code: null, est_plausible: true}
+          - {station_id: 900, carburant: e10, prix_eur_litre: 1.910, valide_depuis_ts: "2026-11-17 11:05:00", valide_jusqu_ts: null, premiere_observation_ts: "2026-11-17 11:10:00", commune_code: null, est_plausible: true}
+      - input: ref('fct_ruptures')
+        rows:
+          - {station_id: 999, carburant: gplc, rupture_debut_ts: "2026-01-01 00:00:00", fin_observee_ts: null}
+    expect:
+      rows:
+        - {jour: "2026-11-17", station_id: 5, carburant: gazole, prix_eur_litre: 1.900, commune_code: "44109"}
+
+  - name: int_prix_trop_ancien_exclu
+    description: un prix en vigueur depuis plus de 90 jours (108 jours ici) est exclu.
+    model: int_prix__station_jour
+    given:
+      - input: ref('fct_prix')
+        rows:
+          - {station_id: 6, carburant: gazole, prix_eur_litre: 1.700, valide_depuis_ts: "2026-08-01 08:00:00", valide_jusqu_ts: null, premiere_observation_ts: "2026-08-01 08:15:00", commune_code: "44109", est_plausible: true}
+          - {station_id: 7, carburant: gazole, prix_eur_litre: 1.900, valide_depuis_ts: "2026-11-10 08:00:00", valide_jusqu_ts: null, premiere_observation_ts: "2026-11-10 08:15:00", commune_code: "44109", est_plausible: true}
+          - {station_id: 900, carburant: e10, prix_eur_litre: 1.900, valide_depuis_ts: "2026-11-17 10:45:00", valide_jusqu_ts: "2026-11-17 11:05:00", premiere_observation_ts: "2026-11-17 10:50:00", commune_code: null, est_plausible: true}
+          - {station_id: 900, carburant: e10, prix_eur_litre: 1.910, valide_depuis_ts: "2026-11-17 11:05:00", valide_jusqu_ts: null, premiere_observation_ts: "2026-11-17 11:10:00", commune_code: null, est_plausible: true}
+      - input: ref('fct_ruptures')
+        rows:
+          - {station_id: 999, carburant: gplc, rupture_debut_ts: "2026-01-01 00:00:00", fin_observee_ts: null}
+    expect:
+      rows:
+        - {jour: "2026-11-17", station_id: 7, carburant: gazole, prix_eur_litre: 1.900, commune_code: "44109"}
+
+  - name: int_prix_rupture_exclue
+    description: une pompe en rupture à midi est exclue ; une rupture close avant midi n'exclut rien.
+    model: int_prix__station_jour
+    given:
+      - input: ref('fct_prix')
+        rows:
+          - {station_id: 10, carburant: gazole, prix_eur_litre: 1.800, valide_depuis_ts: "2026-11-10 08:00:00", valide_jusqu_ts: null, premiere_observation_ts: "2026-11-10 08:15:00", commune_code: "44109", est_plausible: true}
+          - {station_id: 11, carburant: gazole, prix_eur_litre: 1.900, valide_depuis_ts: "2026-11-10 08:00:00", valide_jusqu_ts: null, premiere_observation_ts: "2026-11-10 08:15:00", commune_code: "44109", est_plausible: true}
+          - {station_id: 900, carburant: e10, prix_eur_litre: 1.900, valide_depuis_ts: "2026-11-17 10:45:00", valide_jusqu_ts: "2026-11-17 11:05:00", premiere_observation_ts: "2026-11-17 10:50:00", commune_code: null, est_plausible: true}
+          - {station_id: 900, carburant: e10, prix_eur_litre: 1.910, valide_depuis_ts: "2026-11-17 11:05:00", valide_jusqu_ts: null, premiere_observation_ts: "2026-11-17 11:10:00", commune_code: null, est_plausible: true}
+      - input: ref('fct_ruptures')
+        rows:
+          - {station_id: 10, carburant: gazole, rupture_debut_ts: "2026-11-17 08:00:00", fin_observee_ts: null}
+          - {station_id: 11, carburant: gazole, rupture_debut_ts: "2026-11-12 08:00:00", fin_observee_ts: "2026-11-15 08:00:00"}
+    expect:
+      rows:
+        - {jour: "2026-11-17", station_id: 11, carburant: gazole, prix_eur_litre: 1.900, commune_code: "44109"}
