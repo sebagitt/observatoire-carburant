@@ -1,9 +1,9 @@
-# HANDOFF : séance du 2026-11-30, J11 L7c et 5.1 (intermediate déployé, mart inchangé, commit 3f0e321)
-## 0. Mise à jour du 2026-11-30, J11 L7c et 5.1 (à lire en premier)
+# HANDOFF : séance du 2026-11-30, J11 L7c, 5.1 et 5.2 (mart territorial construit, commit 6c54dd5, mutations non faites)
+## 0. Mise à jour du 2026-11-30, J11 L7c, 5.1 et 5.2 (à lire en premier)
 
-Spécification : `docs/journal/J11_spec.md` (sections 9b et 9c ; 9c fait foi sur 5.1). Debrief : `docs/journal/J11.md` (section « 30/11 L7c et 5.1 »). Mesures : `docs/journal/J11_stop0/`. Toutes les heures de ce fichier sont en UTC.
+Spécification : `docs/journal/J11_spec.md` (sections 9b et 9c ; 9c fait foi sur 5.1). Debrief : `docs/journal/J11.md` (sections « 30/11 L7c et 5.1 » et « 30/11 5.2 »). Mesures : `docs/journal/J11_stop0/`. Toutes les heures de ce fichier sont en UTC.
 
-L7c est mesuré et le filtre d'âge décidé (9c). J11 5.1 est déployée : la vue `carburant_silver.int_prix__station_jour` porte F3, F5, F8, F9 et la commune connue ; `mart_prix_commune_jour` la lit, contenu prouvé inchangé. Prochaine séance : push si pas fait, puis 5.2 et 5.3 (section 1).
+L7c est mesuré et le filtre d'âge décidé (9c). J11 5.1 est déployée : la vue `carburant_silver.int_prix__station_jour` porte F3, F5, F8, F9 et la commune connue ; `mart_prix_commune_jour` la lit, contenu prouvé inchangé. J11 5.2 est construite : `carburant_gold.mart_prix_territoire_jour` (commit `6c54dd5`), comptes égaux aux attendus ; mutations non faites, table hors chaîne jusqu'à 5.3. Prochaine séance : mutations, mesure 9c, puis 5.3 (section 1).
 
 ### Reprise du 30/11
 - Trous de collecte : du 27/11 16:00 au 29/11 19:52 (environ 52 h ; run repris `scheduled__2026-11-27T16:15` en success à 19:52:25, garde-fou des 30 % passé) et du 29/11 22:45 au 30/11 06:22 (`make pause` ; run repris à 06:22:03, success).
@@ -26,15 +26,23 @@ L7c est mesuré et le filtre d'âge décidé (9c). J11 5.1 est déployée : la v
 - Déploiement (12:34 à 12:40) : empreinte du mart avant (n 308 990, s 481 206, j 15, jmax 2026-11-27, h 337479193368) ; build de l'intermediate `PASS=13` (vue, 6 unit tests, unique sur (jour, station_id, carburant), 5 not_null) ; `except all` dans les deux sens entre le mart déployé et le SQL compilé du nouveau mart à 0 ligne ; build du mart `PASS=10` (16 nœuds avant, 10 après) ; empreinte après égale sur les 5 valeurs ; garde 5 passed.
 - `int_prix__station_jour` n'est pas dans la sélection de `transformation_dbt` : la vue sert chaque jour, ses 12 tests ne tournent qu'en séance (5.3).
 
+### J11 5.2 (commit `6c54dd5`, après-midi du 30/11)
+- TDD dans une copie hors dépôt (scratchpad, `j11_52`) : 3 unit tests rouges sur un squelette (sortie vide), verts sur le SQL ; attendus (`J11_stop0/attendu_territoire*.sql`, 16:09) : 481 206 prix de station (égal au mart des communes), 15 jours, max 27/11, 0 sans région ni département.
+- Recopie de 4 fichiers (`diff -r` vide) ; `ls` 18 nœuds ; build de 16:10:35 à 16:11:13, `PASS=18 WARN=0 ERROR=0`.
+- 15 comptes relus égaux aux attendus (`relu_territoire.sql`) : lignes 90 (france), 1 126 (region), 8 547 (departement) ; somme de `nb_stations` 481 206 à chaque niveau ; non publiables 0, 1, 191.
+- Écart : apostrophes de `ref('...')` dans la requête sur une ligne passée à `make dbt ... --inline` (chaîne du shell fermée) ; version sur une ligne passée par `tr "'" '"'` (`learnings.md`).
+- Mutations M1 à M5 non faites (section 1) ; table figée au build du 30/11 16:11 jusqu'à 5.3.
+
 ### Écarts du jour (détail dans `J11.md` et `learnings.md`)
 - Bloc L7c non autosuffisant (renvoi à un message du chat) : arrêt et question.
 - Consigne MM4 « `percentile_cont` » au lieu de `percentile` : mutation de `J9.md` appliquée.
 - Backticks retirés du SQL compilé pour la requête `show` (sens inchangé).
+- 5.2 : apostrophes de `ref()` dans la requête sur une ligne (voir ci-dessus).
 
 ### Tests et commits
-- `make test-tout` : 485 + 73 + 5 = **563** (13:17:05 à 13:17:57, code retour 0).
-- Commits du 30/11 : `3f0e321` `refactor(dbt): prix de station du jour en intermediate`, puis le commit de ce HANDOFF.
-- État du dépôt : `origin/main` à `cb8eec8` au début de la séance ; commit `3f0e321` ; push prévu juste après le commit de ce HANDOFF, à vérifier par `git ls-remote` à la reprise.
+- `make test-tout` : 485 + 73 + 5 = **563** (13:17:05 à 13:17:57, code retour 0), puis de nouveau **563** après 5.2 (16:12:03 à 16:12:54, code retour 0).
+- Commits du 30/11 : `3f0e321` `refactor(dbt): prix de station du jour en intermediate`, `d0067e7` (HANDOFF du matin, poussé), `6c54dd5` `feat(dbt): mart des prix par territoire`, puis le commit de ce HANDOFF.
+- État du dépôt : origin/main à d0067e7 au début de la séance ; commits 6c54dd5 et celui de ce HANDOFF ; push prévu juste après ce commit, à vérifier par git ls-remote à la reprise.
 
 ## 0a. Archive du 2026-11-27, J11 STOP 0 4a
 
@@ -415,10 +423,15 @@ Archive : lignes périmées (curseurs, totaux, à faire) ; le bloc 0 fait foi.
 ## 1. Prochaine séance et reprises sans séance
 
 ### Prochaine séance (J11)
-1. Contrôles de reprise (points 1 à 5 ci-dessous) et `git ls-remote origin refs/heads/main` ; identifiants égaux à la section 2, StartedAt relevé.
-2. Commit du HANDOFF et push, s'ils ne sont pas faits (contrôles avant push ci-dessous).
-3. J11 5.2 : `mart_prix_territoire_jour` (`docs/journal/J11_spec.md`, sections 5.2, 9b et 9c), avec la mesure de l'écart entre max(`premiere_observation_ts`) de `fct_prix` et le dernier passage réel.
-4. J11 5.3 : `int_prix__station_jour` et `mart_prix_territoire_jour` dans `SELECTION_CHAINE` ; écriture d'`ingestion/` en fenêtre :01 à :14, finie avant 12:20 pour entrer dans la chaîne du lendemain.
+1. Reprise (points 1 à 5 ci-dessous) et `git ls-remote origin refs/heads/main` ; identifiants égaux à la section 2, StartedAt relevé.
+2. Mutations de `mart_prix_territoire_jour` dans C (`scratchpad/j11_52/dbt`, si le scratchpad existe encore) ou dans une copie neuve, une sous-copie chacune ; attendu : un seul test rouge par mutation :
+   - M1 : France = médiane des médianes départementales ; rouge attendu `territoire_medianes_france_region_departement`.
+   - M2 : `est_publiable` = true ; rouge attendu `territoire_seuil_publiable`.
+   - M3 : facteur 50 remplacé par 40 ; rouge attendu `territoire_deciles_et_plein`.
+   - M4 : région = médiane des médianes départementales ; rouge attendu `territoire_medianes_france_region_departement`.
+   - M5 : `>=` remplacé par `>` ; rouge attendu `territoire_seuil_publiable`.
+3. Mesure 9c : max(`premiere_observation_ts`) de `fct_prix` contre le dernier passage réel.
+4. J11 5.3 : `int_prix__station_jour` et `mart_prix_territoire_jour` dans `SELECTION_CHAINE`, en TDD ; écriture d'`ingestion/` en fenêtre :01 à :14, finie avant 12:20 pour entrer dans la chaîne du jour.
 5. Puis les jours Qlik : 4b, script, pages 1 à 3. Essai de Qlik seulement le jour de la partie 4b.
 
 ### Après chaque chargement du bronze
@@ -467,7 +480,7 @@ J4 est clos sur le correctif de `charger` (`4fa7b1f`), la purge confirmée par l
 
 ## 2. État (2026-11-30, dernière mesure : identifiants des conteneurs et curseurs à 15:26 UTC)
 
-- Mise à jour du 30/11 : conteneurs inchangés (identifiants ci-dessous), redémarrés le 30/11 (StartedAt 06:21:54 pour airflow, 06:21:48 pour postgres) ; tests 563 (13:17 UTC, code 0) ; bronze à 369 307 et 39 311 lignes, curseurs au 2026-11-30 10:00 (relus à 15:26) ; `carburant_silver` : vue `int_prix__station_jour` en plus ; `carburant_gold` relu de 13:13 à 13:14 (comptes au bloc 0) ; mémoire d'airflow 2,34 Gio à la reprise, non relevée pendant le build dbt.
+- Mise à jour du 30/11 : conteneurs inchangés (identifiants ci-dessous), redémarrés le 30/11 (StartedAt 06:21:54 pour airflow, 06:21:48 pour postgres) ; tests 563 (16:12 UTC, code 0) ; bronze à 369 307 et 39 311 lignes, curseurs au 2026-11-30 10:00 (relus à 15:26) ; `carburant_silver` : vue `int_prix__station_jour` en plus ; `carburant_gold` relu de 13:13 à 13:14 (comptes au bloc 0) ; `carburant_gold` : table `mart_prix_territoire_jour` en plus (16:11, 9 763 lignes, hors chaîne jusqu'à 5.3) ; mémoire d'airflow 2,34 Gio à la reprise, 2,36 Gio à 15:41, non relevée pendant les builds dbt.
 - Mise à jour du 27/11 : conteneurs inchangés (identifiants ci-dessous), redémarrés le 27/11 (StartedAt 07:38:00 pour airflow, 07:37:54 pour postgres) ; tests 563 (13:23 UTC, code 0) ; bronze à 342 463 et 37 557 lignes, curseurs au 2026-11-27 10:00 ; `carburant_gold` relu de 13:19 à 13:22 (comptes au bloc 0a) ; mémoire d'airflow maximum relevé 2,702 Gio pendant le build dbt.
 - Mise à jour du 26/11 : airflow recréé à 11:01 (`4f3988e13a11...`, créé 2026-11-26T11:01:28Z, image `sha256:5875415f...` avec `/opt/dbt-venv` et `dbt/` monté en `ro`) ; postgres inchangé (`9b3b0a0f...`) ; ancienne image `sha256:3e865283...` (sans tag) gardée pour le retour arrière, suppression à décider ; DAG actifs : `collecte_flux`, `chargement_bronze`, `transformation_dbt` ; tests 563 (`make test` 485, `make test-bootstrap` 73, `make test-dbt-garde` 5 ; 12:56 UTC, code 0) ; bronze à 322 600 et 36 948 lignes, curseurs au 2026-11-26 10:00 ; `carburant_gold` relu à 12:25 (comptes au bloc 0b) ; mémoire d'airflow 1,788 Gio à 11:02, maximum relevé 2,603 Gio pendant le build dbt.
 - Mise à jour du 25/11 : image du service `observatoire-carburant-airflow` construite le 25/11 (`sha256:5875415f...`, 3,91 GB) ; tests 556 (25/11) ; détail au bloc 0c.
@@ -494,7 +507,7 @@ J4 est clos sur le correctif de `charger` (`4fa7b1f`), la purge confirmée par l
 
 ```text
 observatoire-carburant-airflow-1   4f3988e13a11dd9b6d644020fe017181af637fa53806c3cfb5ee969921bed943   created 2026-11-26T11:01:28Z   image 5875415f2e64
-observatoire-carburant-postgres-1  9b3b0a0f2f3f4fa44de11f957919be837b800d6054ded613a5631df8c1805c9d   created 2026-11-06T12:20:55Z
+observatoire-carburant-postgres-1  9b3b0a0f2f3f4fa44de11f957919be837b800d6054ded613a5631df8c1805c9d   created 2026-11-06T12:20:55Z   image 9e2cf6287f25
 volume                             observatoire-carburant_pg_data
 ```
 airflow recréé le 26/11 à 11:01 (avant : `f12be32bd7bc...`, recréé le 16/11, image `3e865283013c`) ; postgres inchangé depuis le 06/11. Commande : `docker inspect observatoire-carburant-airflow-1 observatoire-carburant-postgres-1 --format "{{.Name}} {{.Id}} {{.Image}} {{.State.StartedAt}}"` ; StartedAt montre un redémarrage, que l'identifiant ne montre pas. Si un identifiant change, un conteneur a été recréé : incident (métadonnées d'Airflow perdues, DAG en pause).
@@ -764,6 +777,7 @@ Sur Git Bash, préfixer `MSYS_NO_PATHCONV=1` pour les chemins de conteneur (par 
 - J11 : 29/11, deux rejeux de `chargement_bronze` (28 et 29/11) et deux runs `transformation_dbt` en série : cause inconnue.
 - J11 : `midi_utc` de `int_prix__station_jour` n'est couvert par aucun test (unit ni données).
 - J11 : tests de `int_prix__station_jour` hors chaîne quotidienne (vue absente de `SELECTION_CHAINE`) : 5.3.
+- J11 : `mart_prix_territoire_jour` hors chaîne jusqu'à 5.3 (table figée au 30/11 16:11, jour max 2026-11-27) ; mutations M1 à M5 non faites.
 - J11 : `rupture_debut_ts` des 147 temporaires avec un prix sur J ; ruptures en cours sans département par type ; absence des DOM (hypothèse) ; tuile page 1 « Stations en rupture temporaire » avec le filtre d'âge de 9c (L7c fait le 30/11).
 - J10 : 27/11, relevés toutes les 20 à 26 s sur tout le build, maximum 2,702 Gio ; pic entre deux relevés possible.
 - J10 : retry à 10 minutes et délai de 30 minutes de `transformation_dbt` jamais observés (aucun échec ni dépassement).
