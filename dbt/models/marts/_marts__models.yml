@@ -350,6 +350,76 @@ models:
         data_type: double
         description: Repris de dim_commune pour le croisement ; NULL si masqué ou sans ligne Filosofi.
 
+  - name: mart_prix_territoire_jour
+    description: >
+      Prix des stations par territoire (france, region, departement), carburant et jour exploitable :
+      médiane, P10, P90 sur les prix des stations (jamais sur des médianes), écart P90 moins P10,
+      écart sur un plein de 50 L, publiable si nb_stations atteint territoire_min_stations. Lit int_prix__station_jour.
+    config:
+      access: public
+      contract:
+        enforced: true
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [niveau, territoire_code, carburant, jour]
+      - dbt_utils.expression_is_true:
+          name: mart_territoire_deciles_ordonnes
+          arguments:
+            expression: "prix_p10_eur <= prix_median_eur and prix_median_eur <= prix_p90_eur"
+    columns:
+      - name: niveau
+        data_type: string
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [france, region, departement]
+      - name: territoire_code
+        data_type: string
+        data_tests:
+          - not_null
+          - relationships:
+              name: mart_territoire_departement_dans_dim_commune
+              arguments:
+                to: ref('dim_commune')
+                field: departement_code
+              config:
+                where: "niveau = 'departement'"
+          - relationships:
+              name: mart_territoire_region_dans_dim_commune
+              arguments:
+                to: ref('dim_commune')
+                field: region_code
+              config:
+                where: "niveau = 'region'"
+      - name: territoire_nom
+        data_type: string
+        data_tests: [not_null]
+      - name: carburant
+        data_type: string
+        data_tests: [not_null]
+      - name: jour
+        data_type: date
+        data_tests: [not_null]
+      - name: nb_stations
+        data_type: bigint
+        data_tests: [not_null]
+      - name: prix_median_eur
+        data_type: decimal(7,4)
+        data_tests: [not_null]
+      - name: prix_p10_eur
+        data_type: decimal(7,4)
+      - name: prix_p90_eur
+        data_type: decimal(7,4)
+      - name: ecart_p90_p10_eur
+        data_type: decimal(7,4)
+      - name: ecart_plein_50l_eur
+        data_type: decimal(8,2)
+      - name: est_publiable
+        data_type: boolean
+        data_tests: [not_null]
+
 unit_tests:
   - name: test_dim_commune_parent_arm_et_com
     description: un ARM reçoit son code parent (comparent), un COM se reçoit lui-même.
@@ -719,3 +789,71 @@ unit_tests:
     expect:
       rows:
         - {commune_code: "44109", carburant: gazole, jour: "2026-11-17", nb_stations: 2, prix_median_eur: 1.8500, prix_min_eur: 1.800, prix_max_eur: 1.900}
+
+  - name: territoire_medianes_france_region_departement
+    model: mart_prix_territoire_jour
+    given:
+      - input: ref('int_prix__station_jour')
+        rows:
+          - {jour: 2026-11-20, station_id: 1, carburant: gazole, prix_eur_litre: 1.700, commune_code: "44109"}
+          - {jour: 2026-11-20, station_id: 2, carburant: gazole, prix_eur_litre: 1.800, commune_code: "44109"}
+          - {jour: 2026-11-20, station_id: 3, carburant: gazole, prix_eur_litre: 1.900, commune_code: "44109"}
+          - {jour: 2026-11-20, station_id: 4, carburant: gazole, prix_eur_litre: 1.800, commune_code: "85191"}
+          - {jour: 2026-11-20, station_id: 5, carburant: gazole, prix_eur_litre: 2.000, commune_code: "85191"}
+          - {jour: 2026-11-20, station_id: 6, carburant: gazole, prix_eur_litre: 1.900, commune_code: "29019"}
+      - input: ref('dim_commune')
+        rows:
+          - {commune_code: "44109", departement_code: "44", departement_nom: Loire-Atlantique, region_code: "52", region_nom: Pays de la Loire}
+          - {commune_code: "85191", departement_code: "85", departement_nom: Vendée, region_code: "52", region_nom: Pays de la Loire}
+          - {commune_code: "29019", departement_code: "29", departement_nom: Finistère, region_code: "53", region_nom: Bretagne}
+    expect:
+      rows:
+        - {niveau: departement, territoire_code: "44", nb_stations: 3, prix_median_eur: 1.8000}
+        - {niveau: departement, territoire_code: "85", nb_stations: 2, prix_median_eur: 1.9000}
+        - {niveau: departement, territoire_code: "29", nb_stations: 1, prix_median_eur: 1.9000}
+        - {niveau: region, territoire_code: "52", nb_stations: 5, prix_median_eur: 1.8000}
+        - {niveau: region, territoire_code: "53", nb_stations: 1, prix_median_eur: 1.9000}
+        - {niveau: france, territoire_code: FR, nb_stations: 6, prix_median_eur: 1.8500}
+
+  - name: territoire_deciles_et_plein
+    model: mart_prix_territoire_jour
+    given:
+      - input: ref('int_prix__station_jour')
+        rows:
+          - {jour: 2026-11-20, station_id: 1, carburant: gazole, prix_eur_litre: 1.700, commune_code: "44109"}
+          - {jour: 2026-11-20, station_id: 2, carburant: gazole, prix_eur_litre: 1.750, commune_code: "44109"}
+          - {jour: 2026-11-20, station_id: 3, carburant: gazole, prix_eur_litre: 1.800, commune_code: "44109"}
+          - {jour: 2026-11-20, station_id: 4, carburant: gazole, prix_eur_litre: 1.900, commune_code: "44109"}
+          - {jour: 2026-11-20, station_id: 5, carburant: gazole, prix_eur_litre: 2.000, commune_code: "44109"}
+      - input: ref('dim_commune')
+        rows:
+          - {commune_code: "44109", departement_code: "44", departement_nom: Loire-Atlantique, region_code: "52", region_nom: Pays de la Loire}
+    expect:
+      rows:
+        - {niveau: departement, territoire_code: "44", prix_p10_eur: 1.7200, prix_median_eur: 1.8000, prix_p90_eur: 1.9600, ecart_p90_p10_eur: 0.2400, ecart_plein_50l_eur: 12.00}
+        - {niveau: region, territoire_code: "52", prix_p10_eur: 1.7200, prix_median_eur: 1.8000, prix_p90_eur: 1.9600, ecart_p90_p10_eur: 0.2400, ecart_plein_50l_eur: 12.00}
+        - {niveau: france, territoire_code: FR, prix_p10_eur: 1.7200, prix_median_eur: 1.8000, prix_p90_eur: 1.9600, ecart_p90_p10_eur: 0.2400, ecart_plein_50l_eur: 12.00}
+
+  - name: territoire_seuil_publiable
+    model: mart_prix_territoire_jour
+    overrides:
+      vars:
+        territoire_min_stations: 3
+    given:
+      - input: ref('int_prix__station_jour')
+        rows:
+          - {jour: 2026-11-20, station_id: 1, carburant: gazole, prix_eur_litre: 1.800, commune_code: "44109"}
+          - {jour: 2026-11-20, station_id: 2, carburant: gazole, prix_eur_litre: 1.800, commune_code: "44109"}
+          - {jour: 2026-11-20, station_id: 3, carburant: gazole, prix_eur_litre: 1.800, commune_code: "44109"}
+          - {jour: 2026-11-20, station_id: 4, carburant: gazole, prix_eur_litre: 1.800, commune_code: "85191"}
+          - {jour: 2026-11-20, station_id: 5, carburant: gazole, prix_eur_litre: 1.800, commune_code: "85191"}
+      - input: ref('dim_commune')
+        rows:
+          - {commune_code: "44109", departement_code: "44", departement_nom: Loire-Atlantique, region_code: "52", region_nom: Pays de la Loire}
+          - {commune_code: "85191", departement_code: "85", departement_nom: Vendée, region_code: "52", region_nom: Pays de la Loire}
+    expect:
+      rows:
+        - {niveau: departement, territoire_code: "44", nb_stations: 3, est_publiable: true}
+        - {niveau: departement, territoire_code: "85", nb_stations: 2, est_publiable: false}
+        - {niveau: region, territoire_code: "52", nb_stations: 5, est_publiable: true}
+        - {niveau: france, territoire_code: FR, nb_stations: 5, est_publiable: true}

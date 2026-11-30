@@ -26,6 +26,7 @@ vars:
   prix_plausible_max: 3.5
   ecart_midi_max_minutes: 30
   prix_age_max_jours: 90
+  territoire_min_stations: 5
 
 flags:
   send_anonymous_usage_stats: false
