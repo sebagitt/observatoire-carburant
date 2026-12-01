@@ -26,7 +26,8 @@ ENV = {
     "DATABRICKS_WAREHOUSE_ID": "entrepot-factice-456",
 }
 SECRETS = ("hote-factice.invalid", "jeton-factice-123", "entrepot-factice-456")
-MODELES = ["dim_station", "fct_ruptures", "fct_prix", "mart_prix_commune_jour"]
+MODELES = ["dim_station", "fct_ruptures", "fct_prix", "int_prix__station_jour", "mart_prix_commune_jour",
+           "mart_prix_territoire_jour"]
 
 
 class FauxExecuter:
@@ -48,7 +49,7 @@ def sans_secret(texte):
 # --- commande_dbt ---------------------------------------------------------------------------------------------------
 
 
-def test_commande_build_des_quatre_modeles_dans_l_ordre():
+def test_commande_build_des_modeles_de_la_chaine():
     assert list(SELECTION_CHAINE) == MODELES
     assert commande_dbt() == [DBT_EXE, "build", "--select", *MODELES]
     assert not any("+" in morceau for morceau in commande_dbt())

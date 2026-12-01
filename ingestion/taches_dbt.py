@@ -13,7 +13,8 @@ from __future__ import annotations
 
 import subprocess
 
-SELECTION_CHAINE = ("dim_station", "fct_ruptures", "fct_prix", "mart_prix_commune_jour")
+SELECTION_CHAINE = ("dim_station", "fct_ruptures", "fct_prix", "int_prix__station_jour", "mart_prix_commune_jour",
+                    "mart_prix_territoire_jour")
 DBT_EXE = "/opt/dbt-venv/bin/dbt"
 PROJET_DBT = "/opt/airflow/dbt"
 RACINE_TMP = "/tmp/dbt"
