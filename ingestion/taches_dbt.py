@@ -1,6 +1,6 @@
 """Tâches dbt du futur DAG transformation_dbt (logique testable sans Airflow ni dbt ; le DAG ne fera que les appeler).
 
-commande_dbt : `dbt build --select` des quatre modèles de la chaîne (parents en table et enfants ensemble, J9), sans
+commande_dbt : `dbt build --select` des modèles de SELECTION_CHAINE (parents en table et enfants ensemble, J9), sans
   aucune option de chemin : les chemins passent par l'environnement.
 environnement_dbt : copie de l'environnement reçu (DATABRICKS_* gardées, dbt les lit par env_var) plus les chemins dbt ;
   target et logs sous /tmp, jamais dans le projet monté en lecture seule.
