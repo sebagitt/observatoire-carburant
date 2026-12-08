@@ -34,7 +34,7 @@ test-ingestion:
 # Sur l'hôte, dans le venv .venv (Python 3.14.3) : python -m venv .venv puis .venv/Scripts/pip install -r requirements-databricks.txt
 VENV_PYTHON = .venv/Scripts/python.exe
 test-bootstrap:
-	"$(VENV_PYTHON)" -m pytest -q -p no:cacheprovider ingestion/tests/test_bootstrap_databricks.py databricks/tests/test_grants_qlik.py
+	"$(VENV_PYTHON)" -m pytest -q -p no:cacheprovider ingestion/tests/test_bootstrap_databricks.py databricks/tests/test_grants_qlik.py qlik/tests/test_chargement_qvs.py
 
 # Bootstrap Databricks, sur l'hôte. Les quatre variables DATABRICKS_* viennent de l'environnement du processus : pour ces deux
 # cibles seulement, make inclut .env et exporte ces quatre noms (le script Python ne lit jamais de fichier).
