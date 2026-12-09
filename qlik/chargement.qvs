@@ -99,3 +99,8 @@ LET vMoyRecente     = Replace('Avg({<niveau={"france"}, jour={">=@(=Date(Max(jou
 LET vMoyPrecedente  = Replace('Avg({<niveau={"france"}, jour={">=@(=Date(Max(jour)-13))<=@(=Date(Max(jour)-7))"}>} terr_prix_median_eur)', '@', '$');
 LET vJoursRecents   = Replace('Count({<niveau={"france"}, jour={">=@(=Date(Max(jour)-6))<=@(=Date(Max(jour)))"}>} DISTINCT jour)', '@', '$');
 LET vJoursPrecedents = Replace('Count({<niveau={"france"}, jour={">=@(=Date(Max(jour)-13))<=@(=Date(Max(jour)-7))"}>} DISTINCT jour)', '@', '$');
+
+// Ruptures temporaires en cours : filtrées par le carburant de la rupture, pas par association communale (bloc R du 09/12).
+// Toute mesure de rupture passe par ces variables ; un Count(rupture_id) nu suit l'association par commune_code.
+LET vRupturesTemp    = Replace('Count({<rupture_carburant=p(carburant), carburant=, jour=, cle_carburant_jour=>} rupture_id)', '@', '$');
+LET vRupturesTempAge = Replace('Count({<rupture_carburant=p(carburant), carburant=, jour=, cle_carburant_jour=, rupture_age_jours={"<@(vSeuilAgeRuptureJours)"}>} rupture_id)', '@', '$');
