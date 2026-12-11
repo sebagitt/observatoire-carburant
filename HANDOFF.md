@@ -840,7 +840,7 @@ But : laisser la collecte tourner par périodes, sans aucune écriture à la mai
 6. En fin de journée : `make pause` à une minute hors :00, :15, :30, :45.
 
 Règles :
-- Jour d'une chaîne surveillée sans présence : powercfg /change standby-timeout-ac 0 avant de partir, puis remettre 30 min (powercfg /change standby-timeout-ac 30) en fin de séance ; valeur d'origine perdue le 10/12.
+- Veille du poste coupée en permanence (powercfg /change standby-timeout-ac 0, valeur secteur relue à 0 le 11/12 par powercfg /query) : le PC n'est jamais mis en veille ; fin de séance : make pause, puis extinction. Valeur d'origine perdue le 10/12.
 - Prochaine reprise au plus tard le 12/12 vers 16:00 UTC (règle des 48 h).
 - Si possible, pile en route à 12:20 UTC (13:20 à Paris) : seconde chance pour le chargement si le rejeu échoue.
 - Aucune écriture à la main : ni `make charger-bronze`, ni `make dbt`, ni `tasks clear`. Un run de chargement reprend jusqu'à 3 appels de 48 fenêtres (déduit du code, non observé au-delà de 48).
