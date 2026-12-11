@@ -1,5 +1,83 @@
-# HANDOFF : séance du 2026-12-10, chaîne surveillée sans présence, recoupes Qlik du gold du 10/12
-## 0. Mise à jour du 2026-12-10, chaîne surveillée sans présence, recoupes Qlik du gold du 10/12 (à lire en premier)
+# HANDOFF : séance du 2026-12-11, chaîne du 11/12, page 2 terminée
+## 0. Mise à jour du 2026-12-11, chaîne du 11/12, page 2 terminée (à lire en premier)
+
+Spécification : `docs/journal/J11_spec.md` (sections 9b à 9e). Debrief : `docs/journal/J11.md` (section « 11/12 : chaîne du 11/12, page 2 terminée »). Mesures : `docs/journal/J11_stop0/`. Toutes les heures de ce fichier sont en UTC ; « vers » : heure donnée par l'utilisateur, convertie depuis l'heure de Paris.
+
+Chaîne du 11/12 en success sans intervention (`PASS=86`, 11 comptes et 15 comptes territoriaux égaux aux attendus, mesure 9c à 0 min, mémoire relevée de 09:49 à 12:45, maximum 2,727 Gio). Chargement Qlik égal au gold ; page 2 terminée dans Qlik. Fenêtre précédente de la page 1 à 5 jours : 28 et 29/11 absents du mart (cause établie). Veille du poste coupée en permanence (`1832cd0`). Aucun code changé. Prochaine séance : recoupes restantes, design de la page 1, page 3, fichier versionné des expressions Qlik, captures et README, avant le 31/12 (section 1).
+
+### Reprise du 11/12
+- `make pause` du 10/12 : FinishedAt 2026-12-10 16:18:00.700 (airflow) et 16:18:01.343 (postgres), Status exited ; identifiants et images égaux à la section 2.
+- HEAD égal à `origin/main` (`31c058c`, `git ls-remote` à 06:41), dépôt propre : push du 10/12 vérifié.
+- `make reprise` à 06:41:30 (`Started`, aucun `Recreate`, verdict EN ATTENTE), relancé à 06:47:06 (`Running`, verdict OK). StartedAt 2026-12-11 06:41:36 (airflow), 06:41:30 (postgres) ; identifiants inchangés.
+- `collecte_flux` : rejeu `scheduled__2026-12-10T16:30` (06:41:46 à 06:42:04, 7 701 prix et 225 états insérés), puis `scheduled__2026-12-11T06:30` (06:42:05 à 06:42:15) et `06:45`, success. `chargement_bronze` et `transformation_dbt` : aucun rejeu.
+- Mémoire d'airflow : 2,267 Gio, 139 PIDS (06:47:31).
+
+### Page 1 : jours des deux fenêtres (07:12, gold du 10/12)
+- `J11_stop0/jours_fenetres.sql` : fenêtre [26/11, 02/12] à 5 jours, 28 et 29/11 absents du mart ; fenêtre [03/12, 09/12] à 7 jours. Égal à Qlik (5 et 7).
+- `J11_stop0/ruptures_temporaires_par_carburant.sql` : sommes 2 735 et 669 (égales au 10/12) ; gazole 227 et 97, égal à Qlik.
+
+### Chaîne réelle de 12:20
+- Attendus fixés à 09:48:42 : 518 020 + 17 738 = 535 758 (`prix_flux`) et 48 542 + 748 = 49 290 (`station_etat_flux`), COUNT Postgres sur [2026-12-10 10:00, 2026-12-11 10:00[ (`J11_stop0/attendu_bronze_20261211.sql`, copie datée ; copie du 10/12 inchangée) ; curseurs lus au 2026-12-10 10:00.
+- `chargement_bronze` de 12:20:00.71 à 12:21:38.86, success ; `charger` et `controler` en attempt 1 (noms des logs).
+- `transformation_dbt` `asset_triggered__2026-12-11T12:21:38.435105..._XdWTpEQR` de 12:21:38.85 à 12:23:39.02, `construire` attempt 1 ; `Done. PASS=86 WARN=0 ERROR=0 SKIP=0 NO-OP=0 REUSED=0 TOTAL=86` (1 min 53,01 s) ; 0 ligne d'hôte dans les trois logs.
+- Bronze relu à 12:24:54 : 535 758 et 49 290, doublons 0, max `collecte_ts` 2026-12-11 09:45:01.565 ; curseurs au 2026-12-11 10:00 (mis à jour à 12:20:59 et 12:21:32).
+- Mémoire d'airflow : 645 relevés de 09:49:08 à 12:44:56 (`J11_stop0/memoire_20261211.txt`, une seule boucle, une seule ligne « lance a », ligne « fin »), premier 2,354 Gio, maximum 2,727 Gio à 12:23:23 (214 PIDS), dernier 2,327 Gio ; 0 ALERTE. Seuil testé hors boucle (3.499GiB sans ALERTE, 3.500GiB avec) et par mutation (`>=` en `>` : plus d'ALERTE à 3.500GiB).
+
+### 11 comptes (12:25 à 12:26, attendus recalculés puis relus)
+
+| Table | Compte | Attendu | Relu |
+|---|---|---|---|
+| `dim_station` | lignes | 11 614 (`m4`, `versions_dim_services_tries`) | 11 614 |
+| `dim_station` | stations | 9 876 | 9 876 |
+| `fct_ruptures` | événements | 49 206 | 49 206 |
+| `fct_ruptures` | stations | 9 006 | 9 006 |
+| `fct_prix` | lignes | 535 758 | 535 758 |
+| `fct_prix` | courantes | 34 675 | 34 675 |
+| `fct_prix` | stations | 9 776 | 9 776 |
+| `fct_prix` | non plausibles | 0 | 0 |
+| `mart_prix_commune_jour` | jours | 26 | 26 |
+| `mart_prix_commune_jour` | lignes | 539 516 | 539 516 |
+| `mart_prix_commune_jour` | prix de station | 845 398 | 845 398 |
+
+Sans attendu : 22 245 ruptures en cours, 615 versions sans commune, 5 562 communes, 892 lignes sans niveau de vie.
+
+### 15 comptes territoriaux (12:27)
+
+| Niveau | Lignes | Somme `nb_stations` | Jours | Jour max | Non publiables |
+|---|---|---|---|---|---|
+| departement | 14 817 | 845 398 | 26 | 2026-12-10 | 356 |
+| france | 156 | 845 398 | 26 | 2026-12-10 | 0 |
+| region | 1 951 | 845 398 | 26 | 2026-12-10 | 1 |
+
+Relus égaux aux attendus sur les 15 valeurs ; 0 sans région, 0 sans département.
+
+### Mesure 9c (12:27, gold de 12:23)
+- Les quatre max à 2026-12-11 09:45:01.565279 ; écarts de 0 min (`J11_stop0/mesure_9c.sql`).
+
+### Recoupes par dbt (12:28, gold du 11/12, jour max 2026-12-10)
+- Ruptures temporaires en cours 2 703, dont 638 de moins de 7 jours (tous carburants).
+- Page 1 (`J11_stop0/page1_controles.sql`) : médianes France e10 1,899, e85 0,865, gazole 1,999, gplc 1,080, sp95 1,970, sp98 1,990 ; pleins de 50 L 94,95, 43,25, 99,95, 54,00, 98,50, 99,50 ; variations -0,084 %, -0,148 %, -0,839 %, +0,178 %, -0,356 %, -0,113 % ; fenêtres de 7 et 5 jours ; départements publiables 94, 94, 96, 80, 94, 94.
+- Page 2 (`J11_stop0/page2_controles.sql`, gazole) : 96 départements publiables, écart max 18,30 € (73), 82 ruptures de moins de 7 jours, `ruptures_sans_departement` null, maximum départemental 17 (67), 5 514 communes du nuage.
+- Ruptures gazole en Bretagne (`J11_stop0/ruptures_temporaires_bretagne.sql`, gold du 10/12) : 35 : 1, 29 : 1 ; 22 et 56 sans ligne.
+
+### Qlik, gold du 11/12 (relevé par l'utilisateur)
+- Load Data : Territoire 16 567 = 16 924 - 357 non publiables (recalculé par CC) ; CommuneJour 539 516 (égal au mart) ; RupturesTemporaires 2 703 (égal à dbt) ; 0 clé synthétique.
+- Page 2 terminée : couche de fond `=If(Len(departement_code) = 2, departement_code)` en gris `#EEEEEE` sous la couche des ruptures (orange au rouge par mesure) ; KPI à titre court, note de bas d'objet, Layout behavior Fixed ; barres « Où changer de station fait économiser le plus (plein de 50 L) » avec note P90 et P10, défilement activé ; axe du nuage en « Min/Max » ; sous-titre du nuage selon la région ; filtres laissés repliés (décision de l'utilisateur).
+- Recoupes : table de recoupe du chat, 7 valeurs égales (détail non transmis à CC) ; carte, info-bulle du Bas-Rhin (67) : 17, égal à `page2_controles.sql` (17, 67) ; KPI « Nombre de communes à jour » de `test_controles` (`Count({<jour={"$(=Date(Max(jour)))"}, commune_niveau_vie_median_eur={"*"}>} DISTINCT commune_code)`) : 5 514, égal à `page2_controles.sql` (5 514) ; relevés par l'utilisateur sous gazole, sans région ; 210 ruptures en cours sous gazole : non mesuré par dbt.
+- Réglages de l'app non versionnés.
+
+### Écarts du jour (détail dans `J11.md` et `learnings.md`)
+- Quatre leçons Qlik (`learnings.md`, 11/12) : départements à 0 non dessinés par une couche colorée par mesure ; écart carte et KPI dû à deux carburants sélectionnés ; barres masquées sans défilement ; axe du nuage en « Max » seul.
+- Boucle mémoire reconstruite (texte du 10/12 non conservé) ; lignes d'hôte comptées par un motif choisi par CC (motif habituel non retrouvé).
+
+### Tests et commits
+- `make test-tout` de 12:46:15 à 12:47:13 : 485 + 79 + 5 = **569**, code retour 0 ; aucun code changé depuis `31c058c`.
+- Commits du 11/12 : `1832cd0` (veille du poste) et celui de ce HANDOFF.
+- État du dépôt : origin/main à 31c058c au début de la séance ; push prévu juste après ce commit, à vérifier par git ls-remote à la reprise.
+
+## 0a. Archive du 2026-12-10, chaîne surveillée sans présence, recoupes Qlik du gold du 10/12
+
+Archive : le bloc 0 fait foi.
 
 Spécification : `docs/journal/J11_spec.md` (sections 9b à 9e). Debrief : `docs/journal/J11.md` (section « 10/12 : chaîne surveillée sans présence, recoupes Qlik du gold du 10/12 »). Mesures : `docs/journal/J11_stop0/`. Toutes les heures de ce fichier sont en UTC ; « vers » : heure donnée par l'utilisateur, convertie depuis l'heure de Paris.
 
@@ -69,7 +147,7 @@ Relus égaux aux attendus sur les 15 valeurs ; 0 sans région, 0 sans départeme
 - Commits du 10/12 : celui de ce HANDOFF.
 - État du dépôt : origin/main à 013cbd8 au début de la séance ; push prévu juste après ce commit, à vérifier par git ls-remote à la reprise.
 
-## 0a. Archive du 2026-12-09, ruptures par carburant, chaîne du 09/12, page 2
+## 0b. Archive du 2026-12-09, ruptures par carburant, chaîne du 09/12, page 2
 
 Archive : le bloc 0 fait foi.
 
@@ -149,7 +227,7 @@ Relus égaux aux attendus sur les 15 valeurs ; 0 sans région, 0 sans départeme
 - Commits du 09/12 : `ea305fc`, plus celui de ce HANDOFF.
 - État du dépôt : origin/main à 9a0222a au début de la séance ; push prévu juste après ce commit, à vérifier par git ls-remote à la reprise.
 
-## 0b. Archive du 2026-12-08, relecture de 8e382e5, chaîne du 08/12, GRANT versionnés, script Qlik, page 1
+## 0c. Archive du 2026-12-08, relecture de 8e382e5, chaîne du 08/12, GRANT versionnés, script Qlik, page 1
 
 Archive : le bloc 0 fait foi.
 
@@ -226,7 +304,7 @@ Relus égaux aux attendus sur les 15 valeurs ; 0 sans région, 0 sans départeme
 - Commits du 08/12 : `6e8eb97`, `f7edb79`, `3ed741a`, `fa67844`, `8d1df47`, plus celui de ce HANDOFF.
 - État du dépôt : origin/main à 8e382e5 au début de la séance ; push prévu juste après ce commit, à vérifier par git ls-remote à la reprise.
 
-## 0c. Archive du 2026-12-07, refus de l'entrepôt, rattrapage, chaîne du 07/12, L10, H8, L9
+## 0d. Archive du 2026-12-07, refus de l'entrepôt, rattrapage, chaîne du 07/12, L10, H8, L9
 
 Archive : le bloc 0 fait foi.
 
@@ -295,7 +373,7 @@ Relus égaux aux attendus sur les 15 valeurs ; 0 sans région, 0 sans départeme
 - Aucun code modifié depuis le 01/12 ; seul commit prévu : ce HANDOFF.
 - État du dépôt : origin/main à b445e3a au début de la séance ; push prévu juste après ce commit, à vérifier par git ls-remote à la reprise.
 
-## 0d. Archive du 2026-12-01, J11 5.3 et chaîne à 6 modèles
+## 0e. Archive du 2026-12-01, J11 5.3 et chaîne à 6 modèles
 
 Archive : le bloc 0 fait foi.
 
@@ -380,7 +458,7 @@ Relus égaux aux attendus sur les 15 valeurs ; 0 sans région, 0 sans départeme
 - Commits du 01/12 : `aeef108` `feat(ingestion): mart territorial dans la chaîne dbt`, `1aed3fd` `docs(ingestion): docstring de la chaîne dbt`, puis le commit de ce HANDOFF.
 - État du dépôt : origin/main à 982f09a au début de la séance ; push prévu juste après ce commit, à vérifier par git ls-remote à la reprise.
 
-## 0e. Archive du 2026-11-30, J11 L7c, 5.1 et 5.2
+## 0f. Archive du 2026-11-30, J11 L7c, 5.1 et 5.2
 
 Archive : le bloc 0 fait foi.
 
@@ -427,7 +505,7 @@ L7c est mesuré et le filtre d'âge décidé (9c). J11 5.1 est déployée : la v
 - Commits du 30/11 : `3f0e321` `refactor(dbt): prix de station du jour en intermediate`, `d0067e7` (HANDOFF du matin, poussé), `6c54dd5` `feat(dbt): mart des prix par territoire`, puis le commit de ce HANDOFF.
 - État du dépôt : origin/main à d0067e7 au début de la séance ; commits 6c54dd5 et celui de ce HANDOFF ; push prévu juste après ce commit, à vérifier par git ls-remote à la reprise.
 
-## 0f. Archive du 2026-11-27, J11 STOP 0 4a
+## 0g. Archive du 2026-11-27, J11 STOP 0 4a
 
 Archive : le bloc 0 fait foi.
 
@@ -460,7 +538,7 @@ Le STOP 0 4a est fait et ses décisions sont écrites en 9b (accord de l'utilisa
 - Commits du 27/11 : le commit de ce HANDOFF seulement.
 - État du dépôt : `origin/main` à `cccb51b` au début de la séance ; push prévu juste après ce commit, à vérifier par `git ls-remote` à la reprise.
 
-## 0g. Archive du 2026-11-26, J10 clos
+## 0h. Archive du 2026-11-26, J10 clos
 
 Archive : le bloc 0 fait foi.
 
@@ -498,7 +576,7 @@ J10 est clos : `transformation_dbt` reconstruit la chaîne gold après chaque ch
 - Commits du 26/11 : `6833dc5`, `613dd45`, plus le commit de ce HANDOFF.
 - État du dépôt : `origin/main` à `4da2b75` au début de la séance ; push prévu juste après ce commit, à vérifier par `git ls-remote` à la reprise.
 
-## 0h. Archive du 2026-11-25, J10 en cours
+## 0i. Archive du 2026-11-25, J10 en cours
 
 Archive : le bloc 0 fait foi. Spécification : `docs/journal/J10_spec.md` (section 9b). Debrief : `docs/journal/J10.md`. Toutes les heures de ce fichier sont en UTC.
 
@@ -530,7 +608,7 @@ Archive : le bloc 0 fait foi. Spécification : `docs/journal/J10_spec.md` (secti
 - Commits du 25/11 : `0660258`, `2d3d12c`, `09635ed`, plus le commit de ce HANDOFF.
 - État du dépôt : `origin/main` à `409ca63` au début de la séance ; push prévu juste après ce commit, à vérifier par `git ls-remote` à la reprise.
 
-## 0i. Archive du 2026-11-24, J9
+## 0j. Archive du 2026-11-24, J9
 
 Archive : le bloc 0 fait foi.
 
@@ -572,7 +650,7 @@ Spécification : `docs/journal/J10_spec.md` (section 9b). Mesures : `docs/journa
 - Ordre de déploiement : `airflow/dags/` est monté en direct ; DAG `transformation_dbt` et `outlets` de `chargement_bronze` écrits seulement avec le Dockerfile et le compose, dans la séance de la recréation, avant 12:20.
 - État du dépôt : `origin/main` à `d6709ff` ; push prévu juste après ce commit, à vérifier par `git ls-remote` à la reprise.
 
-## 0j. Archive du 2026-11-23, J8
+## 0k. Archive du 2026-11-23, J8
 
 Archive : le bloc 0 fait foi. Spécifications : `docs/journal/J7_spec.md` (section 12b : D, E, C) et `docs/journal/J8_spec.md` (section 9b). Debrief : `docs/journal/J8.md`. Mesures du STOP 0 de J8 : `docs/journal/J8_stop0/`. Guide : `docs/journal/guides/J8_guide.md`. Toutes les heures de ce fichier sont en UTC.
 
@@ -598,13 +676,13 @@ J7 et J8 sont clos.
 - Commits du 23/11 : `29adcfd`, `1aef54c`, `0e84217`, `cd6933d`, `f0df100`, `38a7dd8`, `8d86f3f`, plus le commit de ce HANDOFF.
 - État du dépôt : `origin/main` à `6abe30b` au début de la séance ; push prévu juste après ce commit, à vérifier par `git ls-remote` à la reprise.
 
-## 0k. Archive du 2026-11-19, J7 partiel
+## 0l. Archive du 2026-11-19, J7 partiel
 
 Archive : le bloc 0 fait foi.
 
 Spécification : `docs/journal/J7_spec.md` (D3b et méthode de mutation tranchées en section 8). Debrief : `docs/journal/J7.md`. Mesures du STOP 0 : `docs/journal/J7_stop0/`. Toutes les heures de ce fichier sont en UTC.
 
-### Prochaine séance (faite le 23/11, voir bloc 0j), dans l'ordre
+### Prochaine séance (faite le 23/11, voir bloc 0k), dans l'ordre
 1. Correction de l'`error_code` dans `assurer_entrepot` (`ingestion/adaptateurs_databricks.py`) : garder le type de l'exception et son `error_code` dans `ErreurBootstrap`, jamais le message ; TDD ; écriture dans `ingestion/` en fenêtre :01 à :14, hors run en cours.
 2. Section C de `docs/journal/J7_spec.md` : `dim_station` (attendu de lignes recalculé par M4 juste avant le build ; 11 479 au 19/11 16:06).
 
@@ -638,13 +716,13 @@ Spécification : `docs/journal/J7_spec.md` (D3b et méthode de mutation tranché
 - Commits du 19/11 : `1cb0bb8` test(dbt) retrait de l'entrée unit_test de la garde, `aba7a07` test(dbt) filet de taux de non-NULL, plus le commit de ce HANDOFF.
 - État du dépôt : `origin/main` à `c2c2b8e` au début de la séance ; push prévu juste après ce commit, à vérifier par `git ls-remote` à la reprise.
 
-## 0l. Archive du 2026-11-17, J6
+## 0m. Archive du 2026-11-17, J6
 
 Archive : le bloc 0 fait foi.
 
 Spécification : `docs/journal/J6_spec.md` (section 12 : écarts 5 à 9 validés). Debrief : `docs/journal/J6.md`. Mesures du STOP 0 : `docs/journal/J6_stop0/`. Toutes les heures de ce fichier sont en UTC.
 
-### Reprise du jeudi 19/11 : faite, voir bloc 0k
+### Reprise du jeudi 19/11 : faite, voir bloc 0l
 
 ### Référentiels au bronze
 - Rattachement station commune : `com_arm_code` du flux quotidien (option D, décision du 17/11). `make charger-station-commune` (10:02 UTC) : fichier de 6 492 958 octets, `fichier_date` 2026-11-16, table Postgres `ref_station_commune` à 9 952 lignes dont 9 941 avec code, validée par GX (minimum 9 500, format du code, station unique) et remplacée en une transaction.
@@ -662,7 +740,7 @@ Spécification : `docs/journal/J6_spec.md` (section 12 : écarts 5 à 9 validés
 - Build `+dim_commune +int_stations__commune` (13:35:42 à 13:37:20 UTC) : PASS 91, WARN 1, ERROR 0. Le warn : `not_null_stg_carburants__station_etats_code_departement`, 31 lignes pour 4 stations (24 lignes au J5).
 - Garde des schémas : 4 tests ; nouveau test par dossier (`marts/` dans `carburant_gold`, `intermediate/` dans `carburant_silver`), sondes sans config sous `marts/` et `intermediate/`.
 - Mutations (copies hors dépôt, restauration prouvée par empreinte) : filtre de millésime, MT, MP, MD, MC, MG tuées ; **MI** (`and direct.commune_code is null` retiré) survit : mutant équivalent (le `coalesce` préfère déjà le COM, aucun code à plusieurs lignes COMD ou COMA dans le COG 2026), code inchangé (décision du 17/11).
-- **Le connecteur SQL de dbt démarre l'entrepôt de lui-même** : `STOPPED` à 08:06:57 UTC, `RUNNING` à 08:07:45 après `dbt source freshness` (une seule observation). Contraire à `execute_statement` du 13/11, refusé sur un entrepôt arrêté (bloc 0o).
+- **Le connecteur SQL de dbt démarre l'entrepôt de lui-même** : `STOPPED` à 08:06:57 UTC, `RUNNING` à 08:07:45 après `dbt source freshness` (une seule observation). Contraire à `execute_statement` du 13/11, refusé sur un entrepôt arrêté (bloc 0p).
 
 ### Heures des rapports
 - Les heures du matin du 17/11 étaient déjà en UTC (preuves : freshness `2026-11-17T08:07:34+00:00` ; Parquet `ref_cog_region__20261117T100326Z` écrit entre 10:03:16 et 10:03:41). Seul le premier rapport de l'après-midi était en heure locale (13:25 à 13:28 au lieu de 12:25 à 12:28 UTC) ; la correction qui avait converti 10:47 en 09:47 était fausse. Voir `learnings.md`.
@@ -672,7 +750,7 @@ Spécification : `docs/journal/J6_spec.md` (section 12 : écarts 5 à 9 validés
 - Commits du 17/11 : `77b7009` docs (règles d'accord groupé), `6f4cdb9` feat(ingestion) rattachement station commune, `472fe45` feat(ingestion) référentiels vers le bronze, `28dec48` build cibles make, `11df76a` feat(dbt) sources et staging Insee, `8518325` feat(dbt) staging du rattachement, `03e5825` feat(dbt) dim_commune, `0739187` feat(dbt) rattachement des stations, `a65211e` test(dbt) garde intermediate et marts, `65cdc14` docs(fiches) flux quotidien et com_arm_code, plus le commit de ce HANDOFF.
 - État du dépôt : `origin/main` à `2f3f4da` au début de la séance ; push prévu juste après ce commit, à vérifier par `git ls-remote` à la reprise.
 
-## 0m. Archive du 2026-11-16, ancien J5 dbt
+## 0n. Archive du 2026-11-16, ancien J5 dbt
 Archive : le bloc 0 fait foi. Correction du 17/11 : les commits listés ci-dessous comme « non poussés à l'écriture » ont été poussés ensuite, `origin/main` à `2f3f4da` (`git ls-remote` du 17/11 à la reprise).
 
 Spécification : `docs/journal/J5_spec_dbt.md` (section 9 : écarts validés au STOP D). Debrief : `docs/journal/J5_dbt.md`.
@@ -700,13 +778,13 @@ Spécification : `docs/journal/J5_spec_dbt.md` (section 9 : écarts validés au 
 2. J6 : code commune des stations (aucun code INSEE dans le flux instantané) : jointure spatiale (lat/lon et contours), `cp` plus `ville` vers le COG (ambigu), `com_arm_code` du flux quotidien ; à trancher en J6. Référentiels COG et Filosofi.
 3. J7 : filet de taux de NULL sur les colonnes extraites du JSON (`get_json_object` renvoie NULL sans erreur sur une clé mal écrite) ; 12 colonnes de rupture typées ; snapshot `dim_station`.
 4. Garde : l'entrée `unit_test` de `TYPES_GARDES` est inerte (les unit tests sont sous `manifest["unit_tests"]`, et ne créent qu'une vue temporaire de session) : à retirer ou à documenter.
-5. Points ouverts hors J5 : voir le bloc 0n.
+5. Points ouverts hors J5 : voir le bloc 0o.
 
 ### Tests et commits
 - `make test-tout` (15:35 UTC, code retour 0) : conteneur 400, hôte 73, garde dbt 3, soit **476** passés.
 - `origin/main` à `9febba3` (`git ls-remote`, 15:36 UTC). Commits locaux de la séance, non poussés à l'écriture : `6e87cee`, `abf7ce1`, `50a3729`, `545618a`, `3763a66`, `465a9e1`, `2089c2d`, plus le commit de ce HANDOFF.
 
-## 0n. Archive du 2026-11-16, fin du 3e jour de J5
+## 0o. Archive du 2026-11-16, fin du 3e jour de J5
 Archive : le bloc 0 fait foi.
 
 ### Reprise de session (dans cet ordre)
@@ -754,7 +832,7 @@ Archive : le bloc 0 fait foi.
 - `make test-tout` (13:31 UTC, code retour 0) : conteneur 400 passés, hôte 73 passés.
 - `origin/main` à `b4f1a1a` à l'écriture (13:31 UTC) ; ces commits et celui du HANDOFF ont été poussés ensuite : `origin/main` à `9febba3` (`git ls-remote` du 16/11 à 13:57 UTC, aucun commit en avance).
 
-## 0o. Archive du 2026-11-13, fin du 2e jour de J5
+## 0p. Archive du 2026-11-13, fin du 2e jour de J5
 Archive : le bloc 0 fait foi. Lignes périmées (curseurs, totaux, à faire).
 
 ### Reprise de session (dans cet ordre)
@@ -813,12 +891,11 @@ Archive : le bloc 0 fait foi. Lignes périmées (curseurs, totaux, à faire).
 
 ### Prochaine séance (J11)
 1. Reprise (points 1 à 5 ci-dessous) et `git ls-remote origin refs/heads/main` ; identifiants égaux à la section 2, StartedAt relevé.
-2. Page 2, réglages : carte d'abord (dimension « code département » prise dans une table qui contient tous les départements, puis Include zero values ; vue par défaut sur la France ; contrôle sous Bretagne) ; formats des nombres sans abréviation ; KPI (une seule mesure, titre de l'objet, texte en note de bas d'objet, Layout behavior Fixed) ; barres (filtre « Condition » vide supprimé, parenthèse du titre, défilement, Indre visible sous Centre-Val de Loire) ; axe du nuage et note « choisir une région ».
-3. Relevés Qlik sous gazole, comparés à `J11_stop0/page2_controles.sql` relancé le jour même (le gold change chaque jour ; valeurs du 10/12 au bloc 0) : écart maximum et son département, carte (maximum départemental et son département), nuage (nombre de communes).
-4. Liste des jours du mart du 26/11 au 02/12 (fenêtre précédente de la page 1 à 5 jours sur 7 le 10/12 ; hypothèse : 28 et 29/11 absents).
-5. Page 1, design : vue de la carte sur la France, titre court et date en sous-titre, sous-titre de la variation court, dates de l'axe en `DD/MM`, formats des nombres sans abréviation.
-6. Page 3.
-7. Captures dans `docs/images/` et README (réglages de l'app non versionnés ; mesures de rupture par `vRupturesTemp*` seulement).
+2. Recoupe restante, sous gazole : 210 ruptures en cours sous gazole relevées dans Qlik, à mesurer par dbt.
+3. Page 1, design : vue de la carte sur la France, titre court et date en sous-titre, sous-titre de la variation court, dates de l'axe en `DD/MM`, formats des nombres sans abréviation.
+4. Page 3.
+5. Fichier versionné des expressions des objets Qlik (couches, couleurs, notes, axes), relu contre l'app.
+6. Captures dans `docs/images/` et README (mesures de rupture par `vRupturesTemp*` seulement).
 
 Tout ce qui précède avant le 31/12 : essai Qlik et secret OAuth jusqu'au 31/12. Aucune requête Qlik vers Databricks entre 12:15 et la fin de `transformation_dbt`.
 
@@ -841,7 +918,7 @@ But : laisser la collecte tourner par périodes, sans aucune écriture à la mai
 
 Règles :
 - Veille du poste coupée en permanence (powercfg /change standby-timeout-ac 0, valeur secteur relue à 0 le 11/12 par powercfg /query) : le PC n'est jamais mis en veille ; fin de séance : make pause, puis extinction. Valeur d'origine perdue le 10/12.
-- Prochaine reprise au plus tard le 12/12 vers 16:00 UTC (règle des 48 h).
+- Prochaine reprise au plus tard 48 h après le `make pause` du 11/12 (règle des 48 h ; heure de la pause à relever par FinishedAt à la reprise).
 - Si possible, pile en route à 12:20 UTC (13:20 à Paris) : seconde chance pour le chargement si le rejeu échoue.
 - Aucune écriture à la main : ni `make charger-bronze`, ni `make dbt`, ni `tasks clear`. Un run de chargement reprend jusqu'à 3 appels de 48 fenêtres (déduit du code, non observé au-delà de 48).
 - Pas plus de 48 h sans reprise (garde-fou bloqué après 69 h le 12/11, passé après 42 h le 19/11 à 10,5 %).
@@ -868,35 +945,37 @@ J3 est clos : `make bootstrap` rejouable (deux passages, run 2 identique au run 
 
 J4 est clos sur le correctif de `charger` (`4fa7b1f`), la purge confirmée par le contenu (écrite et testée, non branchée), les mutations de la purge et quatre tests ajoutés (`848b170`, `6f281bb`, `83b498a`, `05494b7`), et le test de transmission du jeton (`f35c605`). Le DAG de chargement vers Databricks n'est pas écrit : le critère initial de J4 n'est pas atteint, il est reporté en J5 par décision de l'utilisateur.
 
-## 2. État (2026-12-10, dernière mesure : identifiants des conteneurs à 08:48 UTC, curseurs à 13:40 UTC)
+## 2. État (2026-12-11, dernière mesure : identifiants des conteneurs à 06:41 UTC, curseurs à 12:24 UTC)
 
-- Mise à jour du 10/12 : conteneurs inchangés (identifiants ci-dessous), redémarrés le 10/12 (StartedAt 07:21:13 pour airflow, 07:21:07 pour postgres ; FinishedAt 2026-12-09 17:17:22 et 17:17:23) ; tests 569 (15:50 UTC, code 0) ; bronze à 518 020 et 48 542 lignes, curseurs au 2026-12-10 10:00 (relus à 13:40) ; `carburant_gold` relu de 13:40 à 13:43 (comptes au bloc 0) ; mémoire d'airflow maximum 2,654 Gio à 12:22:24 pendant le build dbt ; aucun commit de code ; secret OAuth de `qlik-lecture` jusqu'au 31/12.
+- Mise à jour du 11/12 : conteneurs inchangés (identifiants ci-dessous), redémarrés le 11/12 (StartedAt 06:41:36 pour airflow, 06:41:30 pour postgres ; FinishedAt 2026-12-10 16:18:00 et 16:18:01) ; tests 569 (12:46 à 12:47 UTC, code 0) ; bronze à 535 758 et 49 290 lignes, curseurs au 2026-12-11 10:00 (relus à 12:24) ; `carburant_gold` relu de 12:25 à 12:28 (comptes au bloc 0) ; mémoire d'airflow maximum 2,727 Gio à 12:23:23 pendant le build dbt ; commit `1832cd0` ; veille du poste coupée en permanence ; secret OAuth de `qlik-lecture` jusqu'au 31/12.
 
-- Mise à jour du 09/12 : conteneurs inchangés (identifiants ci-dessous), redémarrés le 09/12 (StartedAt 07:26:46 pour airflow, 07:26:40 pour postgres ; FinishedAt 2026-12-08 18:10:26 et 18:10:27) ; tests 569 (14:23 à 14:24 UTC, code 0 ; `make test-bootstrap` 79) ; bronze à 501 567 et 47 710 lignes, curseurs au 2026-12-09 10:00 (relus à 12:36) ; `carburant_gold` relu de 12:36 à 12:39 (comptes au bloc 0a) ; mémoire d'airflow maximum 2,658 Gio à 12:23:11 pendant le build dbt ; commit `ea305fc` ; secret OAuth de `qlik-lecture` jusqu'au 31/12.
+- Mise à jour du 10/12 : conteneurs inchangés (identifiants ci-dessous), redémarrés le 10/12 (StartedAt 07:21:13 pour airflow, 07:21:07 pour postgres ; FinishedAt 2026-12-09 17:17:22 et 17:17:23) ; tests 569 (15:50 UTC, code 0) ; bronze à 518 020 et 48 542 lignes, curseurs au 2026-12-10 10:00 (relus à 13:40) ; `carburant_gold` relu de 13:40 à 13:43 (comptes au bloc 0a) ; mémoire d'airflow maximum 2,654 Gio à 12:22:24 pendant le build dbt ; aucun commit de code ; secret OAuth de `qlik-lecture` jusqu'au 31/12.
 
-- Mise à jour du 08/12 : conteneurs inchangés (identifiants ci-dessous), redémarrés le 08/12 (StartedAt 07:24:11 pour airflow, 07:24:06 pour postgres ; FinishedAt 2026-12-07 16:54:30 et 16:54:31) ; tests 568 (17:33 à 17:34 UTC, code 0 ; `make test-bootstrap` 78) ; bronze à 483 325 et 46 691 lignes, curseurs au 2026-12-08 10:00 (relus à 12:55) ; `carburant_gold` relu de 12:56 à 12:58 (comptes au bloc 0b) ; mémoire d'airflow pendant le build non relevée (2,394 Gio à 12:54:31) ; commits `6e8eb97`, `f7edb79`, `3ed741a`, `fa67844`, `8d1df47` ; `databricks/grants_qlik_lecture.sql` et `qlik/chargement.qvs` versionnés avec leurs gardes.
+- Mise à jour du 09/12 : conteneurs inchangés (identifiants ci-dessous), redémarrés le 09/12 (StartedAt 07:26:46 pour airflow, 07:26:40 pour postgres ; FinishedAt 2026-12-08 18:10:26 et 18:10:27) ; tests 569 (14:23 à 14:24 UTC, code 0 ; `make test-bootstrap` 79) ; bronze à 501 567 et 47 710 lignes, curseurs au 2026-12-09 10:00 (relus à 12:36) ; `carburant_gold` relu de 12:36 à 12:39 (comptes au bloc 0b) ; mémoire d'airflow maximum 2,658 Gio à 12:23:11 pendant le build dbt ; commit `ea305fc` ; secret OAuth de `qlik-lecture` jusqu'au 31/12.
 
-- Mise à jour du 07/12 : conteneurs inchangés (identifiants ci-dessous), redémarrés le 07/12 (StartedAt 08:09:35 pour airflow, 08:09:29 pour postgres ; FinishedAt 2026-12-06 16:13:59) ; tests 563 (16:48 à 16:49 UTC, code 0) ; bronze à 467 680 et 45 283 lignes, curseurs au 2026-12-07 10:00 (relus à 12:35) ; `carburant_gold` relu de 12:36 à 12:38 (comptes au bloc 0c) ; mémoire d'airflow maximum relevé 2,695 Gio à 12:23:26 pendant le build dbt ; `chargement_bronze` failed les 02/12 et 03/12, rattrapé le 04/12 (72 fenêtres, relevé par l'utilisateur) ; principal de service `qlik-lecture` (Databricks SQL access seul, USE CATALOG sur `workspace`, USE SCHEMA et SELECT sur `workspace.carburant_gold`, Can use sur l'entrepôt ; secret OAuth, durée non relevée) et connexion Qlik `databricks_carburant_gold` (espace personnel) en place (relevé par l'utilisateur) ; essai Qlik jusque vers le 31/12 ; `make pause` non lancé par CC, état à relever par `docker ps -a` à la reprise.
+- Mise à jour du 08/12 : conteneurs inchangés (identifiants ci-dessous), redémarrés le 08/12 (StartedAt 07:24:11 pour airflow, 07:24:06 pour postgres ; FinishedAt 2026-12-07 16:54:30 et 16:54:31) ; tests 568 (17:33 à 17:34 UTC, code 0 ; `make test-bootstrap` 78) ; bronze à 483 325 et 46 691 lignes, curseurs au 2026-12-08 10:00 (relus à 12:55) ; `carburant_gold` relu de 12:56 à 12:58 (comptes au bloc 0c) ; mémoire d'airflow pendant le build non relevée (2,394 Gio à 12:54:31) ; commits `6e8eb97`, `f7edb79`, `3ed741a`, `fa67844`, `8d1df47` ; `databricks/grants_qlik_lecture.sql` et `qlik/chargement.qvs` versionnés avec leurs gardes.
 
-- Mise à jour du 01/12 : conteneurs inchangés (identifiants ci-dessous), redémarrés le 01/12 (StartedAt 06:48:50 pour airflow, 06:48:44 pour postgres) ; tests 563 (16:03 à 16:04 UTC, code 0) ; bronze à 386 592 et 40 844 lignes, curseurs au 2026-12-01 10:00 (relus à 12:24) ; `carburant_gold` relu de 12:24 à 12:26 (comptes au bloc 0d) ; `int_prix__station_jour` et `mart_prix_territoire_jour` dans la chaîne quotidienne ; mémoire d'airflow maximum relevé 2,734 Gio à 12:23:05 pendant le build dbt ; `make pause` prévu en fin de séance après le push, heure dans le rapport de fin de séance (à relever par `docker ps -a` à la reprise).
-- Mise à jour du 30/11 : conteneurs inchangés (identifiants ci-dessous), redémarrés le 30/11 (StartedAt 06:21:54 pour airflow, 06:21:48 pour postgres) ; tests 563 (16:12 UTC, code 0) ; bronze à 369 307 et 39 311 lignes, curseurs au 2026-11-30 10:00 (relus à 15:26) ; `carburant_silver` : vue `int_prix__station_jour` en plus ; `carburant_gold` relu de 13:13 à 13:14 (comptes au bloc 0e) ; `carburant_gold` : table `mart_prix_territoire_jour` en plus (16:11, 9 763 lignes, hors chaîne jusqu'à 5.3) ; mémoire d'airflow 2,34 Gio à la reprise, 2,36 Gio à 15:41, non relevée pendant les builds dbt.
-- Mise à jour du 27/11 : conteneurs inchangés (identifiants ci-dessous), redémarrés le 27/11 (StartedAt 07:38:00 pour airflow, 07:37:54 pour postgres) ; tests 563 (13:23 UTC, code 0) ; bronze à 342 463 et 37 557 lignes, curseurs au 2026-11-27 10:00 ; `carburant_gold` relu de 13:19 à 13:22 (comptes au bloc 0f) ; mémoire d'airflow maximum relevé 2,702 Gio pendant le build dbt.
-- Mise à jour du 26/11 : airflow recréé à 11:01 (`4f3988e13a11...`, créé 2026-11-26T11:01:28Z, image `sha256:5875415f...` avec `/opt/dbt-venv` et `dbt/` monté en `ro`) ; postgres inchangé (`9b3b0a0f...`) ; ancienne image `sha256:3e865283...` (sans tag) gardée pour le retour arrière, suppression à décider ; DAG actifs : `collecte_flux`, `chargement_bronze`, `transformation_dbt` ; tests 563 (`make test` 485, `make test-bootstrap` 73, `make test-dbt-garde` 5 ; 12:56 UTC, code 0) ; bronze à 322 600 et 36 948 lignes, curseurs au 2026-11-26 10:00 ; `carburant_gold` relu à 12:25 (comptes au bloc 0g) ; mémoire d'airflow 1,788 Gio à 11:02, maximum relevé 2,603 Gio pendant le build dbt.
-- Mise à jour du 25/11 : image du service `observatoire-carburant-airflow` construite le 25/11 (`sha256:5875415f...`, 3,91 GB) ; tests 556 (25/11) ; détail au bloc 0h.
+- Mise à jour du 07/12 : conteneurs inchangés (identifiants ci-dessous), redémarrés le 07/12 (StartedAt 08:09:35 pour airflow, 08:09:29 pour postgres ; FinishedAt 2026-12-06 16:13:59) ; tests 563 (16:48 à 16:49 UTC, code 0) ; bronze à 467 680 et 45 283 lignes, curseurs au 2026-12-07 10:00 (relus à 12:35) ; `carburant_gold` relu de 12:36 à 12:38 (comptes au bloc 0d) ; mémoire d'airflow maximum relevé 2,695 Gio à 12:23:26 pendant le build dbt ; `chargement_bronze` failed les 02/12 et 03/12, rattrapé le 04/12 (72 fenêtres, relevé par l'utilisateur) ; principal de service `qlik-lecture` (Databricks SQL access seul, USE CATALOG sur `workspace`, USE SCHEMA et SELECT sur `workspace.carburant_gold`, Can use sur l'entrepôt ; secret OAuth, durée non relevée) et connexion Qlik `databricks_carburant_gold` (espace personnel) en place (relevé par l'utilisateur) ; essai Qlik jusque vers le 31/12 ; `make pause` non lancé par CC, état à relever par `docker ps -a` à la reprise.
+
+- Mise à jour du 01/12 : conteneurs inchangés (identifiants ci-dessous), redémarrés le 01/12 (StartedAt 06:48:50 pour airflow, 06:48:44 pour postgres) ; tests 563 (16:03 à 16:04 UTC, code 0) ; bronze à 386 592 et 40 844 lignes, curseurs au 2026-12-01 10:00 (relus à 12:24) ; `carburant_gold` relu de 12:24 à 12:26 (comptes au bloc 0e) ; `int_prix__station_jour` et `mart_prix_territoire_jour` dans la chaîne quotidienne ; mémoire d'airflow maximum relevé 2,734 Gio à 12:23:05 pendant le build dbt ; `make pause` prévu en fin de séance après le push, heure dans le rapport de fin de séance (à relever par `docker ps -a` à la reprise).
+- Mise à jour du 30/11 : conteneurs inchangés (identifiants ci-dessous), redémarrés le 30/11 (StartedAt 06:21:54 pour airflow, 06:21:48 pour postgres) ; tests 563 (16:12 UTC, code 0) ; bronze à 369 307 et 39 311 lignes, curseurs au 2026-11-30 10:00 (relus à 15:26) ; `carburant_silver` : vue `int_prix__station_jour` en plus ; `carburant_gold` relu de 13:13 à 13:14 (comptes au bloc 0f) ; `carburant_gold` : table `mart_prix_territoire_jour` en plus (16:11, 9 763 lignes, hors chaîne jusqu'à 5.3) ; mémoire d'airflow 2,34 Gio à la reprise, 2,36 Gio à 15:41, non relevée pendant les builds dbt.
+- Mise à jour du 27/11 : conteneurs inchangés (identifiants ci-dessous), redémarrés le 27/11 (StartedAt 07:38:00 pour airflow, 07:37:54 pour postgres) ; tests 563 (13:23 UTC, code 0) ; bronze à 342 463 et 37 557 lignes, curseurs au 2026-11-27 10:00 ; `carburant_gold` relu de 13:19 à 13:22 (comptes au bloc 0g) ; mémoire d'airflow maximum relevé 2,702 Gio pendant le build dbt.
+- Mise à jour du 26/11 : airflow recréé à 11:01 (`4f3988e13a11...`, créé 2026-11-26T11:01:28Z, image `sha256:5875415f...` avec `/opt/dbt-venv` et `dbt/` monté en `ro`) ; postgres inchangé (`9b3b0a0f...`) ; ancienne image `sha256:3e865283...` (sans tag) gardée pour le retour arrière, suppression à décider ; DAG actifs : `collecte_flux`, `chargement_bronze`, `transformation_dbt` ; tests 563 (`make test` 485, `make test-bootstrap` 73, `make test-dbt-garde` 5 ; 12:56 UTC, code 0) ; bronze à 322 600 et 36 948 lignes, curseurs au 2026-11-26 10:00 ; `carburant_gold` relu à 12:25 (comptes au bloc 0h) ; mémoire d'airflow 1,788 Gio à 11:02, maximum relevé 2,603 Gio pendant le build dbt.
+- Mise à jour du 25/11 : image du service `observatoire-carburant-airflow` construite le 25/11 (`sha256:5875415f...`, 3,91 GB) ; tests 556 (25/11) ; détail au bloc 0i.
 - Collecte en marche (DAG `collecte_flux`, toutes les 15 minutes, `catchup=False`) ; runs de 14:00, 14:15 et 14:30 UTC le 17/11 en `success`. `chargement_bronze` actif (12:20 UTC chaque jour), run du 17/11 de 12:20 en `success` (12:20:00 à 12:21:31).
 - Tests : `make test` (conteneur) 458, `make test-bootstrap` (hôte) 73, `make test-dbt-garde` (hôte, `.venv-dbt`) 4, soit **535** pour `make test-tout` (17/11 14:31 UTC, code retour 0).
-- Dépôt : `origin/main` à `052cbb1` au début de la séance du 24/11 ; commits du 24/11 listés au bloc 0i ; push prévu juste après ce commit, à vérifier par `git ls-remote` à la reprise.
-- Mise à jour du 24/11 : tests 540 ; `carburant_gold` (comptes relus de 12:46 à 12:49 UTC) : tables `dim_commune` (34 920, non reconstruite le 24/11), `dim_station` (11 506), `fct_ruptures` (41 095), `fct_prix` (288 988), `mart_prix_commune_jour` (224 961) ; bronze à 288 988 et 35 461 lignes (14:01 UTC), curseurs au 2026-11-24 10:00 ; détail au bloc 0i.
-- Mise à jour du 23/11 : tests 540 (15:58 UTC) ; `carburant_gold` : tables `dim_commune` (34 920), `dim_station` (11 498), `fct_ruptures` (40 596) ; `carburant_silver` : vue `int_ruptures__observations` en plus ; détail au bloc 0j.
-- Mise à jour du 19/11 : tests 535 (17:31 UTC), bronze à 233 649 et 31 799 lignes (16:05 UTC), curseurs au 2026-11-19 10:00, détail au bloc 0k ; le reste de cette section date du 17/11.
-- dbt (24/11) : `carburant_silver` : 7 vues de staging, les vues `int_stations__commune` et `int_ruptures__observations` ; `carburant_gold` : les tables `dim_commune`, `dim_station`, `fct_ruptures`, `fct_prix` et `mart_prix_commune_jour`, publiques sous contract. Variables du projet : `cog_millesime`, `filosofi_millesime`, `prix_plausible_min` (0.5), `prix_plausible_max` (3.5), `ecart_midi_max_minutes` (30), `prix_age_max_jours` (90). Détail au bloc 0i.
+- Dépôt : `origin/main` à `052cbb1` au début de la séance du 24/11 ; commits du 24/11 listés au bloc 0j ; push prévu juste après ce commit, à vérifier par `git ls-remote` à la reprise.
+- Mise à jour du 24/11 : tests 540 ; `carburant_gold` (comptes relus de 12:46 à 12:49 UTC) : tables `dim_commune` (34 920, non reconstruite le 24/11), `dim_station` (11 506), `fct_ruptures` (41 095), `fct_prix` (288 988), `mart_prix_commune_jour` (224 961) ; bronze à 288 988 et 35 461 lignes (14:01 UTC), curseurs au 2026-11-24 10:00 ; détail au bloc 0j.
+- Mise à jour du 23/11 : tests 540 (15:58 UTC) ; `carburant_gold` : tables `dim_commune` (34 920), `dim_station` (11 498), `fct_ruptures` (40 596) ; `carburant_silver` : vue `int_ruptures__observations` en plus ; détail au bloc 0k.
+- Mise à jour du 19/11 : tests 535 (17:31 UTC), bronze à 233 649 et 31 799 lignes (16:05 UTC), curseurs au 2026-11-19 10:00, détail au bloc 0l ; le reste de cette section date du 17/11.
+- dbt (24/11) : `carburant_silver` : 7 vues de staging, les vues `int_stations__commune` et `int_ruptures__observations` ; `carburant_gold` : les tables `dim_commune`, `dim_station`, `fct_ruptures`, `fct_prix` et `mart_prix_commune_jour`, publiques sous contract. Variables du projet : `cog_millesime`, `filosofi_millesime`, `prix_plausible_min` (0.5), `prix_plausible_max` (3.5), `ecart_midi_max_minutes` (30), `prix_age_max_jours` (90). Détail au bloc 0j.
 - Bronze : `prix_flux`, `station_etat_flux` et les 5 tables `ref_*` (SHOW TABLES du 17/11 à 10:48 UTC). SHOW SCHEMAS : 10 noms, inchangés le 17/11 (relus à 13:10 et 13:17 UTC).
 - Lots Parquet : `charger` ne supprime plus ses fichiers (logique dans `ingestion/lots.py`). `purger_lots` (âge supérieur à 48 h ET prix par clé et états par station et hash retrouvés dans Postgres, confirmation écrite dans `purge_journal.jsonl`) **n'est branchée nulle part**. `data/lots` grossit (16:31 : 78 fichiers, 193 168 Kio ; les 48 fichiers du 09/11 pèsent 137 590 639 octets ; extrapolation, non mesurée sur 24 h : environ 550 Mo par jour). Les 20 lots d'avant le 09/11 (12 retrouvés par contenu dont 7 lots du 05/11 dont les états avaient été bloqués par le garde-fou, 8 du 23/10 avec une `maj` décalée de 2 h) ne sont ni rechargés ni purgés (décision de l'utilisateur).
 - Tables de référence dans la base `collecte` : `ref_cog_commune` 37 496 lignes (millésime 2026), `ref_cog_departement` 101, `ref_cog_region` 18, `ref_filosofi_commune` 34 813 lignes (millésime 2023, 34 768 communes plus 45 arrondissements). Clé de `ref_filosofi_commune` : (`millesime`, `geo_object`, `codgeo`).
 - Databricks (catalogue `workspace`) : schémas `carburant_bronze`, `carburant_silver`, `carburant_gold` et Volume `carburant_bronze.depot` créés le 06/11 ; dossier `referentiels/` du Volume (un Parquet par table et par chargement, les anciens restent : `ref_cog_region` en a deux). Les 7 schémas existants (`bronze`, `silver`, `gold`, `ci_silver`, `ci_gold`, `default`, `information_schema`) sont inchangés. Token valide jusqu'au 2027-06-17 (information de l'utilisateur).
 - Airflow : `AIRFLOW__CORE__PARALLELISM=2` (commit `0695b7c`). Métadonnées sur la base Postgres `airflow` depuis le 16/11 13:05 UTC (historique des runs antérieur perdu, ancienne base sauvegardée).
 - Pile EnergiScope : projet terminé et publié, ses 7 conteneurs sont à `restart=no` et arrêtés. `make reprise` avertit si une autre pile compose tourne.
-- Sauvegardes (`data/backups`, ignoré par git) : `collecte_20261126T100628Z.dump` (13 485 288 octets) et `airflow_20261126T100628Z.dump` (247 173 octets), avant la recréation du 26/11, empreintes au bloc 0g ; `collecte_20261116T124713Z.dump` et `airflow_20261116T124713Z.dump` (avant la bascule du 16/11) ; `collecte_20261108T145530Z.dump` (6 974 655 octets, UTC), pris à l'arrêt propre du 08/11 ; `collecte_20261106T130019Z.dump` (avant la recréation d'airflow) ; `collecte_20261105T143645Z.dump`. Faire un `pg_dump` frais avant toute recréation.
+- Sauvegardes (`data/backups`, ignoré par git) : `collecte_20261126T100628Z.dump` (13 485 288 octets) et `airflow_20261126T100628Z.dump` (247 173 octets), avant la recréation du 26/11, empreintes au bloc 0h ; `collecte_20261116T124713Z.dump` et `airflow_20261116T124713Z.dump` (avant la bascule du 16/11) ; `collecte_20261108T145530Z.dump` (6 974 655 octets, UTC), pris à l'arrêt propre du 08/11 ; `collecte_20261106T130019Z.dump` (avant la recréation d'airflow) ; `collecte_20261105T143645Z.dump`. Faire un `pg_dump` frais avant toute recréation.
 - Pas d'hôte 24/7 : la collecte s'arrête avec le projet (jusqu'à J15 plus 7 jours), à écrire dans le README.
 - Fiches : `docs/fiches-source/carburants.md` (section J6 du 17/11 : flux quotidien et `com_arm_code`), `cog.md`, `filosofi.md`, `sirene.md`.
 - Journal de leçons : `docs/journal/learnings.md` (ignoré par git, 46 entrées au 27/11, cause étiquetée établie, hypothèse ou inconnue). Détail des jours : `docs/journal/J6.md`, `docs/journal/J5_dbt.md`, `docs/journal/J3.md`, `docs/journal/J4.md` et `docs/journal/J4_mutations_purge.md` (ignorés).
@@ -975,7 +1054,7 @@ Critère provisoire : au moins 5 relevés sur 90 minutes ou plus, 2 workers au p
 - dbt : staging en vue privée (`carburant_silver`), intermediate en vue `protected` (`carburant_silver`), marts en table `protected` (`carburant_gold`), contracts et `public` en J8. `charge_ts` = heure du bronze dans tous les modèles. Millésimes par variables (`cog_millesime`, `filosofi_millesime`).
 - dbt (16/11) : dbt Core 1.12.6 et dbt-databricks 1.13.0 sur l'hôte dans `.venv-dbt` (Python 3.12), séparé de `.venv` (3.14) et de l'image Airflow ; `dbt/profiles.yml` versionné en `env_var` seulement ; macro `generate_schema_name` (schéma personnalisé tel quel) ; staging en vue, privé, groupe `carburants`, dans `carburant_silver` ; tests rattachés à `carburant_silver` ; garde pytest des schémas sur le manifest (`dbt parse` sans connexion). Jamais de `dbt run` ni de `dbt build` sans `--select` ; `dbt ls` des schémas avant un premier run.
 - **`dbt/logs/` et `dbt/target/` ne sont jamais affichés en brut ni collés** (`dbt.log` contient l'hôte et le `http_path`) : recherche ciblée, hôte, `http_path` et identifiant d'entrepôt masqués.
-- Freshness des sources bronze sur `collecte_ts` (fraîcheur de la donnée, pas `_charge_ts`) : warn 28 h, error 52 h (calcul au bloc 0m).
+- Freshness des sources bronze sur `collecte_ts` (fraîcheur de la donnée, pas `_charge_ts`) : warn 28 h, error 52 h (calcul au bloc 0n).
 - Staging des états : coordonnées = clés `latitude` et `longitude` divisées par 100 000 (égales à `geom`, écart 0) ; ruptures, horaires et services gardés bruts (J7) ; `geom`, `services`, `horaires_jour` et les 12 clés de rupture par carburant non repris.
 - Databricks : catalogue `workspace`, Volume `carburant_bronze.depot`, schémas `carburant_*`. Les schémas `bronze`, `silver`, `gold`, `ci_silver`, `ci_gold` et `default` appartiennent à un AUTRE projet (EnergiScope) : jamais touchés (test sur les noms qualifiés).
 - Bootstrap : trois contrôles distincts (variables nommées, authentification dans un processus enfant tué après 30 s, entrepôt prêt par `SELECT 1` scruté au plus 5 fois), au plus 5 interrogations par requête, arrêt à la première erreur, aucune valeur sensible affichée. Un entrepôt serverless arrêté démarre à la première requête.
@@ -1180,17 +1259,17 @@ Sur Git Bash, préfixer `MSYS_NO_PATHCONV=1` pour les chemins de conteneur (par 
 
 ## 7. Points ouverts
 
-- J11 : 10/12, carte de la page 2 : un seul département dessiné sous Bretagne (relevé par l'utilisateur) ; cause : hypothèse (dimension « code département » prise dans la table des ruptures, qui ne contient que les départements avec une rupture ; à reprendre d'une table qui les contient tous, puis Include zero values).
+- J11 : 10/12, carte de la page 2 : un seul département dessiné sous Bretagne : clos le 11/12, cause établie (couche colorée par mesure sans les lignes à 0 ; hypothèse de la dimension réfutée), corrigée par une couche de fond (bloc 0, `learnings.md`).
 - J11 : 10/12, F3 : départements du maximum (écart 73, ruptures 67) lus par `max_by`, ex aequo non contrôlés.
-- J11 : 10/12, page 1 : fenêtre précédente (26/11 au 02/12) à 5 jours sur 7 pour les six carburants ; jours absents non listés (hypothèse : 28 et 29/11) ; la variation compare 7 jours à 5.
-- J11 : 09/12, carte de la page 2 : seuls les départements avec au moins une rupture sont dessinés ; cause : hypothèse (valeurs 0 ignorées par la couche).
-- J11 : 09/12, barres de la page 2 : 5 barres visibles, Indre absente sous Centre-Val de Loire ; cause : hypothèse (défilement).
+- J11 : 10/12, page 1 : fenêtre précédente (26/11 au 02/12) à 5 jours sur 7 : clos le 11/12, cause établie (28 et 29/11 absents du mart, `J11_stop0/jours_fenetres.sql`) ; la variation compare 7 jours à 5 tant que ces jours sont dans la fenêtre.
+- J11 : 09/12, carte de la page 2 : seuls les départements avec au moins une rupture sont dessinés : clos le 11/12, cause établie (valeurs 0 non dessinées par la couche colorée par mesure), corrigée par une couche de fond.
+- J11 : 09/12, barres de la page 2 : Indre absente sous Centre-Val de Loire : clos le 11/12, cause établie (défilement désactivé), corrigée (6 barres, Indre à 6,85 €).
 - J11 : 09/12, nuage : « 5.6k dimension values » contre 5 501 communes du jour de référence avec niveau de vie ; KPI de contrôle non relevé.
 - J11 : 09/12, deux lignes « lance a » dans le relevé mémoire, une seule boucle a écrit : cause inconnue.
 - J11 : 08/12, mémoire d'airflow pendant le build de 12:21 à 12:23 non relevée (bloc de surveillance non lancé).
-- J11 : 08/12, sous gazole, KPI ruptures 2 984 et 969 au lieu de 3 081 et 975 : cause établie et corrigée le 09/12 (bloc 0a, `ea305fc`).
-- J11 : 08/12, « Always one selected value » non trouvé dans Qlik (sélection du carburant en mode Replace).
-- J11 : heure de la ligne « Mise à jour du 26/11 » de la section 2 (« relu à 12:25 ») non retrouvée au bloc 0g.
+- J11 : 08/12, sous gazole, KPI ruptures 2 984 et 969 au lieu de 3 081 et 975 : cause établie et corrigée le 09/12 (bloc 0b, `ea305fc`).
+- J11 : 08/12, « Always one selected value » non trouvé dans Qlik (sélection du carburant en mode Replace) ; 11/12 : sélection du carburant non verrouillée, cause d'un écart carte et KPI (`learnings.md`) ; jetons de sélection visibles dans toute capture de relevé.
+- J11 : heure de la ligne « Mise à jour du 26/11 » de la section 2 (« relu à 12:25 ») non retrouvée au bloc 0h.
 - J11 : 07/12, couche A2 de L10 (`nom & ', France'`, portée Auto) : « Loire, France » non dessinée sur le département 42, grande zone à l'ouest ; cause : hypothèse (autre entité géographique). Sans effet sur H8 (localisation par code).
 - J11 : 07/12, test négatif de L9 : « Table or view not found » plutôt que « permission denied » sur `workspace.carburant_bronze.prix_flux` ; cause : hypothèse (objet invisible sans USE SCHEMA).
 - J11 : 02/12 et 03/12, refus du démarrage de l'entrepôt (BadRequest, BAD_REQUEST), levé seul le 03/12 entre 12:25 et 12:56 : cause inconnue (`learnings.md`).
