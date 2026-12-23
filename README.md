@@ -93,6 +93,55 @@ Trois choix structurants :
 
 Documentation et lignage : [dbt docs](https://sebagitt.github.io/observatoire-carburant/), publiée sur GitHub Pages.
 
+**Lignage des 16 modèles.** Gris : staging (7 vues). Vert clair : intermediate (3 vues). Vert foncé : marts (6 tables publiques, sous contract). Tests et sources masqués.
+
+```mermaid
+%%{init: {'theme': 'neutral'}}%%
+flowchart LR
+    s1[stg_insee__cog_regions]
+    s2[stg_insee__cog_departements]
+    s3[stg_insee__filosofi_communes]
+    s4[stg_insee__cog_communes]
+    s5[stg_carburants__station_communes]
+    s6[stg_carburants__station_etats]
+    s7[stg_carburants__prix]
+    i1[int_stations__commune]
+    i2[int_ruptures__observations]
+    i3[int_prix__station_jour]
+    f1[fct_ruptures]
+    f2[fct_prix]
+    d1[dim_commune]
+    d2[dim_station]
+    m1[mart_prix_commune_jour]
+    m2[mart_prix_territoire_jour]
+    s6 --> i2
+    s6 --> f1
+    i2 --> f1
+    s6 --> i1
+    s5 --> i1
+    s4 --> i1
+    i1 --> f1
+    i1 --> f2
+    s7 --> f2
+    f1 --> i3
+    f2 --> i3
+    s4 --> d1
+    s1 --> d1
+    s2 --> d1
+    s3 --> d1
+    i3 --> m1
+    i3 --> m2
+    d1 --> m1
+    d1 --> m2
+    s6 --> d2
+    classDef stg fill:#eeeeee,color:#222222,stroke:#999999
+    classDef inter fill:#cfe8e5,color:#0b3b38,stroke:#0b5d57
+    classDef mart fill:#0b5d57,color:#ffffff,stroke:#0b5d57
+    class d1,d2,f1,f2,m1,m2 mart
+    class s1,s2,s3,s4,s5,s6,s7 stg
+    class i1,i2,i3 inter
+```
+
 ## Orchestration
 
 | DAG | Déclenchement | Description |
