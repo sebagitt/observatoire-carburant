@@ -1,0 +1,91 @@
+# Tous les tests pytest du projet, sans secret ni connexion à Databricks.
+# Équivalent de make test-tout : collecte (Airflow et Postgres), hôte (bootstrap, droits, script Qlik), garde dbt (dbt parse).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  collecte:
+    name: Collecte et qualité (Airflow, Postgres)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: collecte
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d collecte"
+          --health-interval 5s
+          --health-retries 10
+    env:
+      AIRFLOW_VERSION: "3.0.6"
+      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: sqlite:////tmp/airflow_tests.db
+      COLLECTE_DSN: postgresql://ci:ci@localhost:5432/collecte
+      DOSSIER_DAGS: ${{ github.workspace }}/airflow/dags
+      PYTHONPATH: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Installer Airflow et les dépendances de collecte
+        run: >-
+          pip install "apache-airflow==${AIRFLOW_VERSION}" -r airflow/requirements.txt
+          --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-${AIRFLOW_VERSION}/constraints-3.12.txt"
+      - name: Tests
+        run: >-
+          python -m pytest -q -p no:cacheprovider
+          --ignore=ingestion/tests/test_bootstrap_databricks.py ingestion quality
+
+  hote:
+    name: Bootstrap Databricks, droits et script Qlik
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-databricks.txt
+      - name: Tests
+        run: >-
+          python -m pytest -q -p no:cacheprovider
+          ingestion/tests/test_bootstrap_databricks.py
+          databricks/tests/test_grants_qlik.py
+          qlik/tests/test_chargement_qvs.py
+
+  dbt:
+    name: Garde des schémas dbt
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Valeurs factices : dbt parse ne se connecte pas.
+    env:
+      DATABRICKS_HOST: ci.invalid
+      DATABRICKS_TOKEN: factice
+      DATABRICKS_CATALOG: workspace
+      DATABRICKS_WAREHOUSE_ID: factice
+      DBT_PROFILES_DIR: dbt
+      DBT_PROJECT_DIR: dbt
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dbt.txt
+      - run: dbt deps
+      - name: Tests
+        run: python -m pytest -q -p no:cacheprovider dbt/garde

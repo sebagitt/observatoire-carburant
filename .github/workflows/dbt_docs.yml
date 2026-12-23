@@ -1,0 +1,56 @@
+# Documentation dbt (modèles, colonnes, tests, lignage) publiée sur GitHub Pages, sans connexion à Databricks.
+# Catalogue vide : ni statistiques ni types lus dans l'entrepôt.
+# Prérequis : Settings > Pages > Source = GitHub Actions.
+name: dbt docs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "dbt/**"
+      - "requirements-dbt.txt"
+      - ".github/workflows/dbt_docs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploiement.outputs.page_url }}
+    env:
+      DATABRICKS_HOST: ci.invalid
+      DATABRICKS_TOKEN: factice
+      DATABRICKS_CATALOG: workspace
+      DATABRICKS_WAREHOUSE_ID: factice
+      DBT_PROFILES_DIR: dbt
+      DBT_PROJECT_DIR: dbt
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dbt.txt
+      - run: dbt deps
+      - name: Générer la documentation hors connexion
+        run: |
+          dbt parse
+          dbt docs generate --static --empty-catalog --no-compile
+          mkdir -p site
+          cp dbt/target/static_index.html site/index.html
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deploiement
+        uses: actions/deploy-pages@v5
